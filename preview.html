@@ -44,7 +44,7 @@
   #view-home.on { display: flex; flex-direction: column; padding: 0; }
   #chat { flex: 1 1 auto; overflow-y: auto; padding: 10px 16px 18px; scrollbar-width: none; }
   #chat::-webkit-scrollbar { width: 0; height: 0; }
-  #view-home.isempty #emptystate { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+  #view-home.isempty #emptystate:not(.hide) { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
   #view-home.isempty #chat { flex: 0 0 auto; }
   .dock, .tabbar { transform: translateY(calc(-1 * var(--kb, 0px))); }
   .emptystate { padding: 10px 16px 6px; }
@@ -1347,6 +1347,8 @@ function pushThread(q, res) {
   writeList('thread', list.slice(-40));
   const empty = document.getElementById('emptystate');
   if (empty) empty.classList.add('hide');
+  const vh = document.getElementById('view-home');
+  if (vh) vh.classList.remove('isempty');
 }
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
 const fab = document.getElementById('fab');
