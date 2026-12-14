@@ -53,9 +53,9 @@
   .bot { align-self: stretch; color: var(--ink); font-size: 18px; line-height: 2.05; padding: 0 2px; }
   .sources { margin-top: 14px; font-size: 13px; line-height: 1.9; color: var(--muted); white-space: normal; }
   .sources .lbl { display: block; color: #7f8085; font-size: 12px; margin-bottom: 4px; }
-  .src { display: block; margin-top: 2px; }
-  .src .site { color: #b9bbc0; }
-  .src a { color: #8e9096; text-decoration: none; border-bottom: 1px solid #2c2d31; }
+  .src { display: flex; flex-direction: column; align-items: flex-start; margin-top: 10px; }
+  .src .site { display: inline-block; background: #1c1d20; color: #d2d4d9; border-radius: 6px; padding: 1px 8px; font-size: 11.5px; margin-bottom: 3px; }
+  .src a { display: block; color: #9a9ca2; font-size: 12.5px; line-height: 1.6; text-decoration: none; border-bottom: 1px solid #26282c; }
   .prov { color: #6d6e73; font-size: 11.5px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .chips button {
@@ -215,7 +215,8 @@ Rules:
     [[جواب]] when you answer from the pages.
     [[لا_يوجد]] when the pages do not contain the answer, or no pages were found at all. In that case write only: لم أجد في المصادر المتاحة.
     [[خارج_النطاق]] when the question is outside Islam. Then write your one or two sentence refusal.
-    Never use [[جواب]] unless at least one of the given pages actually contains the answer.`;
+    Never use [[جواب]] unless at least one of the given pages actually contains the answer.
+12. Do not write a sources or references section at the end of your answer. The app shows every source under the answer by itself, with the site name and the link.`;
 
 /* ------------------------------------------------------------------ */
 /* أدوات مساعدة                                                         */
@@ -245,7 +246,7 @@ function addSources(el, sources) {
   if (!sources || !sources.length) return;
   const box = document.createElement('div');
   box.className = 'sources';
-  box.append('المصادر:');
+  const lbl = document.createElement('span'); lbl.className = 'lbl'; lbl.textContent = 'المصادر'; box.appendChild(lbl);
   if (sources.provider) { const pv = document.createElement('span'); pv.className = 'prov'; pv.textContent = ' (أجاب: ' + sources.provider + ')'; box.appendChild(pv); }
   sources.forEach(s => {
     if (!/^https?:\/\//i.test(s.url)) return;
