@@ -53,9 +53,8 @@
     flex: 1 1 auto; background: none; border: 0; outline: none; color: var(--ink); font: inherit; font-size: 16px; min-width: 0;
   }
   .searchfield input::placeholder { color: #6d6e76; }
-  .topics { display: flex; gap: 14px; overflow-x: auto; padding: 10px 8px 16px; margin: 0 -8px 10px; scrollbar-width: none; scroll-behavior: smooth; }
-  .topics::-webkit-scrollbar { display: none; }
-  .topic { flex: 0 0 auto; width: 68px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--muted); font: inherit; }
+  .topics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; padding: 8px 0 14px; margin: 0 0 10px; }
+  .topic { width: 100%; background: none; border: 0; padding: 0; cursor: pointer; color: var(--muted); font: inherit; }
   .topic .ring {
     width: 64px; height: 64px; border-radius: 50%; background: var(--surface); display: grid; place-items: center;
     margin: 0 auto 8px; transition: background .16s ease, transform .16s ease;
