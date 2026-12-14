@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -42,7 +42,9 @@
   .view { display: none; height: 100%; overflow-y: auto; padding: 8px 16px 110px; scrollbar-width: thin; }
   .view.on { display: block; animation: fade .18s ease both; }
   #view-home.on { display: flex; flex-direction: column; padding: 0; }
-  #chat { flex: 1 1 auto; overflow-y: auto; padding: 10px 16px 18px; }
+  #chat { flex: 1 1 auto; overflow-y: auto; padding: 10px 16px 18px; scrollbar-width: none; }
+  #chat::-webkit-scrollbar { width: 0; height: 0; }
+  .dock, .tabbar { transform: translateY(calc(-1 * var(--kb, 0px))); }
   .emptystate { padding: 10px 16px 6px; }
   .emptystate.hide { display: none; }
   .dock { flex: 0 0 auto; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 12px 10px; }
@@ -146,6 +148,8 @@
     padding: 12px 14px; resize: none; max-height: 140px; outline: none; line-height: 1.6;
   }
   #q::placeholder { color: #6d6e76; }
+  #q { caret-color: #e8b64c; }
+  #q:focus { box-shadow: 0 0 0 1.5px rgba(232,182,76,.55); }
   #send, .fieldbtn { width: 40px; height: 40px; border-radius: 12px; border: 0; display: grid; place-items: center; cursor: pointer; }
   #send { background: var(--gold); }
   #send svg { width: 20px; height: 20px; stroke: #101010; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1355,6 +1359,19 @@ if (gohist) gohist.addEventListener('click', (e) => { e.preventDefault(); showVi
 const gofavs = document.getElementById('gofavs');
 if (gofavs) gofavs.addEventListener('click', (e) => { e.preventDefault(); showView('favs'); });
 form.addEventListener('submit', () => { setTimeout(closeSheet, 30); });
+(function keyboardGuard() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const chatEl = document.getElementById('chat');
+  const sync = () => {
+    const gap = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty('--kb', (gap > 60 ? gap : 0) + 'px');
+    if (gap > 60 && chatEl) chatEl.scrollTop = chatEl.scrollHeight;
+  };
+  vv.addEventListener('resize', sync);
+  vv.addEventListener('scroll', sync);
+  sync();
+})();
 renderHome();
 renderThread();
 (function resetTopics() {
