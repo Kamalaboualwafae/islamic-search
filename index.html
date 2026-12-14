@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="data:,">
 <title>مساعد البحث الإسلامي</title>
 <style>
@@ -282,6 +285,8 @@ Rules:
 /* ------------------------------------------------------------------ */
 /* أدوات مساعدة                                                         */
 /* ------------------------------------------------------------------ */
+const APP_ICON = new Image();
+APP_ICON.src = 'icon.svg';
 const $ = (id) => document.getElementById(id);
 const chat = $('chat'), form = $('form'), input = $('q'), btn = $('send');
 let history = [];
@@ -1005,7 +1010,15 @@ function renderAnswerImage(q, res) {
     sL.forEach(l => { ctx.fillText(l, x, y); y += sLH; });
   }
   ctx.font = '24px ' + FONT; ctx.fillStyle = '#5c5d62';
-  ctx.fillText('مساعد البحث الإسلامي', x, H - 56);
+  const label = 'مساعد البحث الإسلامي';
+  const labelW = ctx.measureText(label).width;
+  const markSize = 34;
+  if (APP_ICON && APP_ICON.complete && APP_ICON.naturalWidth) {
+    try {
+      ctx.drawImage(APP_ICON, x - labelW - 12 - markSize, H - 56 - 6, markSize, markSize);
+    } catch (e) {}
+  }
+  ctx.fillText(label, x, H - 56);
   return c;
 }
 async function shareAnswer(q, res) {
@@ -1127,6 +1140,9 @@ document.querySelectorAll('#chips button').forEach(b => b.addEventListener('clic
 
 updateMode();
 if (!geminiKey()) gate(true);
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
 
 const gateclose = document.getElementById('gateclose');
 if (gateclose) gateclose.addEventListener('click', () => gate(false));
