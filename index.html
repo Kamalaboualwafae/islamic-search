@@ -334,11 +334,39 @@ async function searchQuran(question) {
   } catch (e) { return []; }
 }
 
+/* مسار احتياطي: النموذج يقترح صفحات، ثم نتحقق منها بفتحها فعلا */
+async function searchByProposal(question) {
+  const doms = ALLOWED_DOMAINS.map(d => '- ' + d).join('\n');
+  const r1 = await gemini('gemini-3.5-flash-lite', {
+    input: 'اقترح حتى 4 روابط صفحات حقيقية تجيب عن السؤال، من هذه المواقع فقط:\n' + doms + '\nلا تخترع روابط. أعد JSON فقط: [{"url":"https://...","title":"..."}]\nالسؤال: ' + question,
+    generation_config: { max_output_tokens: 500 }
+  });
+  const cands = normList(parseJsonArray(parseInteraction(r1).text).map(x => x && x.url)).slice(0, 4);
+  if (!cands.length) return [];
+  const r2 = await gemini('gemini-3.5-flash-lite', {
+    input: 'افتح هذه الروابط وأعد فقط الروابط التي فُتحت فعلا وفيها محتوى، كل رابط في سطر:\n' + cands.map(c => c.url).join('\n') + '\nالسؤال: ' + question,
+    tools: [{ type: 'url_context' }],
+    generation_config: { max_output_tokens: 400 }
+  });
+  const p2 = parseInteraction(r2);
+  const seen = p2.fetched.concat(p2.text.match(/https?:\/\/[^\s"'<>]+/g) || []);
+  const okUrls = normList(seen).map(x => x.url);
+  const final = cands.filter(c => okUrls.indexOf(c.url) !== -1);
+  return final;
+}
+
 async function discover(question) {
   let searchFailed = false;
   try {
     const viaTavily = await searchTavily(question);
     if (viaTavily && viaTavily.length) return { sources: viaTavily, searchFailed: false };
+  } catch (e) {
+    searchFailed = true;
+    if (e.code === 'bad_search_key') throw e;
+  }
+  try {
+    const viaProposal = await searchByProposal(question);
+    if (viaProposal && viaProposal.length) return { sources: viaProposal, searchFailed: false };
   } catch (e) { searchFailed = true; }
   const viaQuran = await searchQuran(question);
   if (viaQuran && viaQuran.length) return { sources: viaQuran, searchFailed: searchFailed };
