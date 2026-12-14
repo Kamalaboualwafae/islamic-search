@@ -2,90 +2,170 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
 <title>مساعد البحث الإسلامي</title>
 <style>
-  :root { --green:#0f5c3f; --green-soft:#e6f2ec; --bg:#f6f7f5; --ink:#1d2b25; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: "Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:var(--ink);
-         height:100dvh; display:flex; flex-direction:column; }
-  header { background:var(--green); color:#fff; padding:14px 16px; text-align:center; position:relative; }
-  header h1 { margin:0; font-size:1.15rem; }
-  header p { margin:4px 0 0; font-size:.8rem; opacity:.85; }
-  #keybtn { position:absolute; inset-inline-start:12px; top:14px; background:transparent; border:1px solid rgba(255,255,255,.5);
-            color:#fff; border-radius:10px; padding:4px 9px; font:inherit; font-size:.75rem; cursor:pointer; }
-  #chat { flex:1; overflow-y:auto; padding:14px; max-width:760px; width:100%; margin:0 auto; }
-  .mode { background:#fff8e1; border-bottom:1px solid #f0e0b0; color:#7a5b00; font-size:.78rem; padding:7px 14px; text-align:center; line-height:1.6; }
-  .mode.off { display:none; }
-  .msg { padding:10px 14px; border-radius:14px; margin:8px 0; line-height:1.8; white-space:pre-wrap; max-width:92%; }
-  .user { background:var(--green); color:#fff; margin-inline-start:auto; border-bottom-right-radius:4px; }
-  .bot { background:#fff; border:1px solid #dfe5e1; margin-inline-end:auto; border-bottom-left-radius:4px; }
-  .sources { margin-top:10px; padding-top:8px; border-top:1px dashed #cfd8d3; font-size:.8rem; white-space:normal; }
-  .src { display:block; margin-top:6px; }
-  .site { display:inline-block; background:var(--green-soft); color:var(--green); border:1px solid #bcd9cb;
-          border-radius:10px; padding:1px 7px; font-size:.72rem; margin-inline-end:5px; }
-  .sources a { color:var(--green); word-break:break-all; }
-  .prov { color:#6b7d74; font-size:.72rem; }
-  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
-  .chips button { background:var(--green-soft); color:var(--green); border:1px solid #bcd9cb; border-radius:20px;
-                  padding:7px 12px; font:inherit; font-size:.85rem; cursor:pointer; }
-  form { display:flex; gap:8px; padding:10px; background:#fff; border-top:1px solid #dfe5e1;
-         max-width:760px; width:100%; margin:0 auto; }
-  textarea { flex:1; resize:none; border:1px solid #cfd8d3; border-radius:12px; padding:10px 12px; font:inherit; max-height:120px; }
-  #send { background:var(--green); color:#fff; border:0; border-radius:12px; padding:0 18px; font:inherit; cursor:pointer; }
-  #send:disabled { opacity:.5; cursor:default; }
-  #gate { position:fixed; inset:0; background:rgba(246,247,245,.98); display:none; align-items:center; justify-content:center; padding:18px; z-index:10; }
-  #gate.on { display:flex; }
-  .card { background:#fff; border:1px solid #dfe5e1; border-radius:16px; padding:18px; max-width:420px; width:100%; }
-  .card h2 { margin:0 0 8px; font-size:1.05rem; color:var(--green); }
-  .card p { margin:0 0 12px; font-size:.85rem; line-height:1.7; }
-  .card input { width:100%; border:1px solid #cfd8d3; border-radius:10px; padding:10px 12px; font:inherit; direction:ltr; text-align:left; }
-  .card button { margin-top:12px; width:100%; background:var(--green); color:#fff; border:0; border-radius:10px; padding:11px; font:inherit; cursor:pointer; }
-  .card small { display:block; margin-top:10px; font-size:.75rem; opacity:.75; line-height:1.6; }
-  .err { color:#a3271b; }
+  :root {
+    --bg: #0b0b0c;
+    --bar: #0b0b0c;
+    --bubble: #2a2b2e;
+    --ink: #ececec;
+    --muted: #9a9a9f;
+    --line: #1e1f22;
+    --field: #17181a;
+    --accent: #cfd2d6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+    font-size: 17px; line-height: 1.9;
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  }
+  header {
+    flex: 0 0 auto; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
+    padding: 10px 8px 6px; background: var(--bar);
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; text-align: center; letter-spacing: .1px; }
+  .iconbtn {
+    background: none; border: 0; color: var(--ink); padding: 8px; line-height: 0;
+    cursor: pointer; border-radius: 10px;
+  }
+  .iconbtn:active { background: #1a1b1e; }
+  .iconbtn svg { width: 22px; height: 22px; display: block; stroke: currentColor; fill: none; stroke-width: 1.7; }
+  #mode { flex: 0 0 auto; color: var(--muted); font-size: 12.5px; text-align: center; padding: 0 16px 6px; line-height: 1.6; }
+  #mode.off { display: none; }
+  #chat {
+    flex: 1 1 auto; overflow-y: auto; padding: 6px 16px 18px;
+    display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin;
+  }
+  .msg { max-width: 100%; white-space: pre-wrap; word-wrap: break-word; }
+  .user {
+    align-self: flex-start; background: var(--bubble); color: var(--ink);
+    padding: 9px 16px; border-radius: 20px; max-width: 82%;
+    font-size: 16px; line-height: 1.7;
+  }
+  .bot { align-self: stretch; color: var(--ink); font-size: 18px; line-height: 2.05; padding: 0 2px; }
+  .sources { margin-top: 14px; font-size: 13px; line-height: 1.9; color: var(--muted); white-space: normal; }
+  .sources .lbl { display: block; color: #7f8085; font-size: 12px; margin-bottom: 4px; }
+  .src { display: block; margin-top: 2px; }
+  .src .site { color: #b9bbc0; }
+  .src a { color: #8e9096; text-decoration: none; border-bottom: 1px solid #2c2d31; }
+  .prov { color: #6d6e73; font-size: 11.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .chips button {
+    background: #17181a; color: #c9cbd0; border: 1px solid #24262a; border-radius: 18px;
+    padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .chips button:active { background: #202226; }
+  .composer { flex: 0 0 auto; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bar); }
+  form {
+    display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; gap: 4px;
+    background: var(--field); border: 1px solid #23252a; border-radius: 26px; padding: 7px 8px;
+  }
+  textarea {
+    background: none; border: 0; outline: none; resize: none; color: var(--ink);
+    font: inherit; font-size: 16px; line-height: 1.6; max-height: 120px; padding: 6px 4px;
+  }
+  textarea::placeholder { color: #7d7f84; }
+  .fieldbtn {
+    background: none; border: 0; color: #c9cbd0; padding: 4px; line-height: 0; cursor: pointer; border-radius: 50%;
+  }
+  .fieldbtn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; display: block; }
+  #send { color: #0b0b0c; background: #ececec; border-radius: 50%; width: 30px; height: 30px; display: grid; place-items: center; }
+  #send svg { width: 17px; height: 17px; stroke: #0b0b0c; stroke-width: 2; fill: none; }
+  #send:disabled { opacity: .4; }
+  .tools { display: flex; justify-content: flex-start; gap: 8px; padding: 8px 6px 0; }
+  .tools button {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #14161a; color: #a9b6d6; border: 1px solid #1f2733; border-radius: 16px;
+    padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .tools button svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+  .tools button.on { color: #dce6ff; border-color: #33445f; background: #18202c; }
+  #gate { position: fixed; inset: 0; background: rgba(6,6,7,.97); display: none; z-index: 20; overflow-y: auto; }
+  #gate.on { display: block; }
+  .sheet { max-width: 520px; margin: 0 auto; padding: 22px 18px 40px; }
+  .sheet h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+  .sheet p { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; line-height: 1.8; }
+  .sheet label { display: block; color: #b9bbc0; font-size: 13px; margin: 16px 0 6px; }
+  .sheet input {
+    width: 100%; background: #14151a; border: 1px solid #26282e; border-radius: 12px;
+    color: var(--ink); padding: 11px 12px; font: inherit; font-size: 15px; direction: ltr; text-align: left;
+  }
+  .sheet .save { margin-top: 22px; width: 100%; background: #ececec; color: #0b0b0c; border: 0; border-radius: 14px; padding: 13px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .sheet .close { margin-top: 10px; width: 100%; background: none; color: var(--muted); border: 0; padding: 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .hint { color: #6d6e73; font-size: 12px; margin-top: 8px; line-height: 1.7; }
+  .err { color: #e0837a; }
 </style>
 </head>
 <body>
 <header>
+  <button id="keybtn" class="iconbtn" type="button" aria-label="الإعدادات">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>
+  </button>
   <h1>مساعد البحث الإسلامي</h1>
-  <p>يجيب فقط عن الأسئلة الدينية، ويبحث في مواقع إسلامية متخصصة</p>
-  <button id="keybtn" type="button">المفتاح</button>
+  <button class="iconbtn" type="button" id="menubtn" aria-label="القائمة">
+    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+  </button>
 </header>
-<div id="mode" class="mode off"></div>
+<div id="mode" class="off"></div>
 <div id="chat">
-  <div class="msg bot">السلام عليكم ورحمة الله وبركاته 👋
+  <div class="msg bot">السلام عليكم ورحمة الله وبركاته.
 اسألني عن القرآن والتفسير والحديث والفقه والسيرة والتاريخ الإسلامي، وسأبحث لك في المصادر الإسلامية.</div>
   <div class="chips" id="chips">
     <button type="button">ما تفسير ابن كثير لآية الكرسي؟</button>
-    <button type="button">ماذا ذكر ابن كثير في البداية والنهاية عن غزوة بدر؟</button>
-    <button type="button">ما حكم صلاة الجمع بين الظهر والعصر في السفر؟</button>
+    <button type="button">ما حكم الجمع بين الظهر والعصر في السفر؟</button>
   </div>
 </div>
-<form id="form">
-  <textarea id="q" rows="1" placeholder="اكتب سؤالك الشرعي هنا…" required></textarea>
-  <button id="send" type="submit">إرسال</button>
-</form>
+<div class="composer">
+  <form id="form">
+    <button class="fieldbtn" type="button" id="plusbtn" aria-label="إضافة">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>
+    </button>
+    <textarea id="q" rows="1" placeholder="رسالة أو اضغط للتحدث" required></textarea>
+    <button id="send" type="submit" aria-label="إرسال">
+      <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+    </button>
+  </form>
+  <div class="tools">
+    <button type="button" id="thinkbtn">
+      <svg viewBox="0 0 24 24"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/></svg>
+      تفكير
+    </button>
+    <button type="button" id="searchbtn" class="on">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg>
+      بحث
+    </button>
+  </div>
+</div>
 
 <div id="gate">
-  <div class="card">
-    <h2>مفتاح Gemini</h2>
-    <p>هذا التطبيق يحتاج مفتاح Gemini الخاص بك (مجاني من Google AI Studio). يُحفظ المفتاح في هذا المتصفح فقط ولا يُرسل لأي مكان غير Google.</p>
-    <input id="keyin" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
-    <p style="margin:12px 0 6px">مفتاح البحث (Tavily، مجاني) — اختياري، لكن بدونه لن يبحث التطبيق إلا في تفسير القرآن:</p>
+  <div class="sheet">
+    <h2>المفاتيح</h2>
+    <p>تبقى في هذا المتصفح فقط، ولا تُرسل لأي مكان غير مزوّدها.</p>
+    <label for="keyin">Gemini API key</label>
+    <input id="keyin" type="password" placeholder="AQ.A..." autocomplete="off" spellcheck="false">
+    <div class="hint">من aistudio.google.com/apikey — مجاني</div>
+    <label for="tvkeyin">Tavily API key</label>
     <input id="tvkeyin" type="password" placeholder="tvly-..." autocomplete="off" spellcheck="false">
-    <p style="margin:12px 0 6px">مفتاح DeepSeek (اختياري) — يُستعمل للجواب إذا كان Gemini مشغولا:</p>
+    <div class="hint">من tavily.com — مجاني، للبحث في المواقع المحددة</div>
+    <label for="dskeyin">DeepSeek API key</label>
     <input id="dskeyin" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
-    <button id="keysave" type="button">حفظ وبدء</button>
-    <small>تحصل على المفتاح من aistudio.google.com/apikey</small>
+    <div class="hint">من platform.deepseek.com — يُستعمل للجواب إذا كان Gemini مشغولا</div>
+    <button class="save" id="keysave" type="button">حفظ</button>
+    <button class="close" id="gateclose" type="button">إغلاق</button>
   </div>
 </div>
-
 <script>
 /* ------------------------------------------------------------------ */
 /* الإعدادات                                                            */
 /* ------------------------------------------------------------------ */
 const API = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const ANSWER_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const DEEPSEEK_MODELS = ['deepseek-flash', 'deepseek-v4-pro'];
 const TAVILY_URL = 'https://api.tavily.com/search';
 const MAX_SEARCHES = 5;
 const MAX_HISTORY = 12;
@@ -140,6 +220,8 @@ Rules:
 const $ = (id) => document.getElementById(id);
 const chat = $('chat'), form = $('form'), input = $('q'), btn = $('send');
 let history = [];
+let searchOn = true;
+let thinkOn = false;
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function fmt(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
@@ -399,6 +481,10 @@ async function refineQuery(question) {
 
 async function discover(question) {
   let searchFailed = false, keyInvalid = false;
+  if (!searchOn) {
+    const onlyQuran = await searchQuran(question);
+    return { sources: onlyQuran && onlyQuran.length ? onlyQuran : [], searchFailed: false, keyInvalid: false };
+  }
   try {
     const viaTavily = await searchTavily(question);
     if (viaTavily && viaTavily.length) return { sources: viaTavily, searchFailed: false, keyInvalid: false };
@@ -435,7 +521,7 @@ async function deepseekAnswer(question, srcBlock) {
     r = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify({ model: 'deepseek-chat', messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: MAX_TOKENS, temperature: 0.2, stream: false }),
+      body: JSON.stringify({ model: DEEPSEEK_MODELS[0], messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: MAX_TOKENS, temperature: 0.2, stream: false }),
       signal: ctrl.signal
     });
   } catch (e) {
@@ -478,11 +564,12 @@ async function answerStep(question, sources, hist) {
     : 'لم يُعثر على أي صفحة في المواقع المسموح بها.';
   const inputText = historyBlock(hist) + 'السؤال الحالي: ' + question + '\n\nالمصادر التي عُثر عليها في المواقع الإسلامية المسموح بها:\n' + srcBlock;
 
+  const sysPrompt = thinkOn ? SYSTEM_PROMPT + '\n\nThink carefully before answering: check every quotation against the pages, and be thorough.' : SYSTEM_PROMPT;
   let parsed = null, data = null, lastErr = null, provider = 'gemini';
 
   for (const model of ANSWER_MODELS) {
     try {
-      data = await gemini(model, { system_instruction: SYSTEM_PROMPT, input: inputText, tools: [{ type: 'url_context' }], generation_config: { max_output_tokens: MAX_TOKENS } }, 120000);
+      data = await gemini(model, { system_instruction: sysPrompt, input: inputText, tools: [{ type: 'url_context' }], generation_config: { max_output_tokens: MAX_TOKENS } }, 120000);
       parsed = parseInteraction(data);
       break;
     } catch (e) {
@@ -595,7 +682,17 @@ document.querySelectorAll('#chips button').forEach(b => b.addEventListener('clic
 
 updateMode();
 if (!geminiKey()) gate(true);
-</script>
 
+const gateclose = document.getElementById('gateclose');
+if (gateclose) gateclose.addEventListener('click', () => gate(false));
+const plusbtn = document.getElementById('plusbtn');
+if (plusbtn) plusbtn.addEventListener('click', () => { $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); $('dskeyin').value = deepseekKey(); gate(true); });
+const menubtn = document.getElementById('menubtn');
+if (menubtn) menubtn.addEventListener('click', () => { $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); $('dskeyin').value = deepseekKey(); gate(true); });
+const searchbtn = document.getElementById('searchbtn');
+if (searchbtn) searchbtn.addEventListener('click', () => { searchOn = !searchOn; searchbtn.classList.toggle('on', searchOn); });
+const thinkbtn = document.getElementById('thinkbtn');
+if (thinkbtn) thinkbtn.addEventListener('click', () => { thinkOn = !thinkOn; thinkbtn.classList.toggle('on', thinkOn); });
+</script>
 </body>
 </html>
