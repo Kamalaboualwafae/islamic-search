@@ -468,7 +468,10 @@ function addSources(el, sources) {
   lbl.className = 'lbl';
   lbl.textContent = 'المصادر';
   box.appendChild(lbl);
-  const stripDomain = (t) => String(t || '').replace(/^\s*[A-Za-z0-9.\-]+\s*\.(com|net|org|info|sa|ws)\s*[-–|:\u060c]?\s*/i, '').trim();
+  const stripDomain = (t) => String(t || '')
+    .replace(/^\s*[A-Za-z0-9.\-]+\s*\.(com|net|org|info|sa|ws)\s*[-–|:\u060c]?\s*/i, '')
+    .replace(/\s*[-–|]\s*[A-Za-z0-9.\-]+\s*\.(com|net|org|info|sa|ws)\s*$/i, '')
+    .trim();
   const groups = new Map();
   sources.forEach(s => {
     if (!/^https?:\/\//i.test(s.url)) return;
@@ -485,10 +488,14 @@ function addSources(el, sources) {
     tag.className = 'site';
     tag.textContent = name;
     g.appendChild(tag);
+    const seenTitles = [];
     items.forEach(s => {
+      const label = stripDomain(cleanTitle(s.title, name)) || s.url;
+      if (seenTitles.indexOf(label) !== -1) return;
+      seenTitles.push(label);
       const a = document.createElement('a');
       a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.textContent = stripDomain(cleanTitle(s.title, name)) || s.url;
+      a.textContent = label;
       g.appendChild(a);
     });
     box.appendChild(g);
