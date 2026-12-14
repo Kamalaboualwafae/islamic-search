@@ -613,6 +613,7 @@ async function answerStep(question, sources, hist) {
   const m = text.match(/\[\[\s*(جواب|لا_يوجد|خارج_النطاق)\s*\]\]/);
   if (m) status = m[1];
   text = text.replace(/\[\[\s*(جواب|لا_يوجد|خارج_النطاق)\s*\]\]/g, '').trim();
+  text = text.replace(/[\s*]*(?:المصادر|المصدر)\s*:?\s*$/, '').trim();
 
   const cited = [];
   const push = (url, title) => {
