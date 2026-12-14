@@ -25,6 +25,7 @@
   .site { display:inline-block; background:var(--green-soft); color:var(--green); border:1px solid #bcd9cb;
           border-radius:10px; padding:1px 7px; font-size:.72rem; margin-inline-end:5px; }
   .sources a { color:var(--green); word-break:break-all; }
+  .prov { color:#6b7d74; font-size:.72rem; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
   .chips button { background:var(--green-soft); color:var(--green); border:1px solid #bcd9cb; border-radius:20px;
                   padding:7px 12px; font:inherit; font-size:.85rem; cursor:pointer; }
@@ -72,6 +73,8 @@
     <input id="keyin" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
     <p style="margin:12px 0 6px">مفتاح البحث (Tavily، مجاني) — اختياري، لكن بدونه لن يبحث التطبيق إلا في تفسير القرآن:</p>
     <input id="tvkeyin" type="password" placeholder="tvly-..." autocomplete="off" spellcheck="false">
+    <p style="margin:12px 0 6px">مفتاح DeepSeek (اختياري) — يُستعمل للجواب إذا كان Gemini مشغولا:</p>
+    <input id="dskeyin" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
     <button id="keysave" type="button">حفظ وبدء</button>
     <small>تحصل على المفتاح من aistudio.google.com/apikey</small>
   </div>
@@ -158,6 +161,7 @@ function addSources(el, sources) {
   const box = document.createElement('div');
   box.className = 'sources';
   box.append('المصادر:');
+  if (sources.provider) { const pv = document.createElement('span'); pv.className = 'prov'; pv.textContent = ' (أجاب: ' + sources.provider + ')'; box.appendChild(pv); }
   sources.forEach(s => {
     if (!/^https?:\/\//i.test(s.url)) return;
     const h = hostOf(s.url);
@@ -182,11 +186,13 @@ function getKey(n) { try { return localStorage.getItem(n) || ''; } catch (e) { r
 function setKey(n, v) { try { localStorage.setItem(n, v); } catch (e) {} }
 function geminiKey() { return getKey('gemini_key'); }
 function tavilyKey() { return getKey('tavily_key'); }
+function deepseekKey() { return getKey('deepseek_key'); }
 function gate(on) { $('gate').classList.toggle('on', !!on); }
 
 $('keybtn').addEventListener('click', () => {
   $('keyin').value = geminiKey();
   $('tvkeyin').value = tavilyKey();
+  $('dskeyin').value = deepseekKey();
   gate(true);
 });
 $('keysave').addEventListener('click', () => {
@@ -194,6 +200,7 @@ $('keysave').addEventListener('click', () => {
   if (!k) return;
   setKey('gemini_key', k);
   setKey('tavily_key', $('tvkeyin').value.trim());
+  setKey('deepseek_key', $('dskeyin').value.trim());
   gate(false);
   updateMode();
   input.focus();
@@ -416,16 +423,67 @@ function historyBlock(hist) {
   return 'سياق المحادثة السابقة:\n' + hist.map(m => (m.role === 'user' ? 'سؤال سابق: ' : 'جواب سابق: ') + m.content).join('\n') + '\n\n';
 }
 
+async function deepseekAnswer(question, srcBlock) {
+  const key = (deepseekKey() || '').replace(/[^\x21-\x7E]/g, '');
+  if (!key) throw new Error('no deepseek key');
+  const sys = SYSTEM_PROMPT + '\n\nYou cannot browse. The pages below were already read for you; answer only from their text.';
+  const user = 'السؤال: ' + question + '\n\nنصوص الصفحات التي عُثر عليها في المواقع الإسلامية المسموح بها:\n' + srcBlock;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 90000);
+  let r;
+  try {
+    r = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({ model: 'deepseek-chat', messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: MAX_TOKENS, temperature: 0.2, stream: false }),
+      signal: ctrl.signal
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    const t = new Error('انتهت مهلة الاتصال بـ DeepSeek. حاول مرة أخرى.');
+    t.status = 504;
+    throw t;
+  }
+  clearTimeout(timer);
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
+    const err = new Error(msg);
+    err.status = r.status;
+    throw err;
+  }
+  const text = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
+  return text;
+}
+
+/* استخراج نصوص الصفحات عبر Gemini ثم تركيب الجواب بأي مزود */
+async function extractSources(sources) {
+  if (!sources.length) return null;
+  const list = sources.map((s, i) => (i + 1) + '. ' + s.url).join('\n');
+  try {
+    const r = await gemini('gemini-3.5-flash-lite', {
+      input: 'اقرأ هذه الصفحات وأعد لكل رابط النص المتعلق بالأسئلة الإسلامية الموجودة فيه، مقتبسا كما هو، بلا تعليق من عندك:\n' + list,
+      tools: [{ type: 'url_context' }],
+      generation_config: { max_output_tokens: 3000 }
+    }, 120000);
+    const p = parseInteraction(r);
+    return { text: p.text || '', fetched: p.fetched || [], raw: r };
+  } catch (e) { return null; }
+}
+
 async function answerStep(question, sources, hist) {
   const srcBlock = sources.length
     ? sources.map((s, i) => (i + 1) + '. ' + s.url + '  (' + (s.title || '') + ')' + (s.text ? '\n   نص جاهز من هذه الصفحة: ' + s.text.slice(0, 3500) : '')).join('\n')
     : 'لم يُعثر على أي صفحة في المواقع المسموح بها.';
   const inputText = historyBlock(hist) + 'السؤال الحالي: ' + question + '\n\nالمصادر التي عُثر عليها في المواقع الإسلامية المسموح بها:\n' + srcBlock;
 
-  let data = null, lastErr = null;
+  let parsed = null, data = null, lastErr = null, provider = 'gemini';
+
   for (const model of ANSWER_MODELS) {
     try {
-      data = await gemini(model, { system_instruction: SYSTEM_PROMPT, input: inputText, tools: [{ type: 'url_context' }], generation_config: { max_output_tokens: MAX_TOKENS } });
+      data = await gemini(model, { system_instruction: SYSTEM_PROMPT, input: inputText, tools: [{ type: 'url_context' }], generation_config: { max_output_tokens: MAX_TOKENS } }, 120000);
+      parsed = parseInteraction(data);
       break;
     } catch (e) {
       lastErr = e;
@@ -434,9 +492,22 @@ async function answerStep(question, sources, hist) {
       if (keyProblem) break;
     }
   }
-  if (!data) throw lastErr || new Error('تعذر الحصول على جواب.');
 
-  const parsed = parseInteraction(data);
+  if (!parsed && deepseekKey()) {
+    const ex = await extractSources(sources);
+    if (ex && ex.text) {
+      try {
+        const dsText = await deepseekAnswer(question, ex.text);
+        if (dsText) {
+          parsed = { text: dsText, annotations: [], fetched: ex.fetched };
+          provider = 'deepseek';
+        }
+      } catch (e2) { lastErr = e2; }
+    }
+  }
+
+  if (!parsed) throw lastErr || new Error('تعذر الحصول على جواب.');
+
   let text = parsed.text || '';
   let status = 'جواب';
   const m = text.match(/\[\[\s*(جواب|لا_يوجد|خارج_النطاق)\s*\]\]/);
@@ -451,13 +522,13 @@ async function answerStep(question, sources, hist) {
     if (cited.some(x => x.url === url)) return;
     cited.push({ url: url, title: title || siteName(h) });
   };
-  for (const a of parsed.annotations) if (a && a.url) push(a.url, a.title);
-  for (const u of parsed.fetched) push(u, null);
+  for (const a of (parsed.annotations || [])) if (a && a.url) push(a.url, a.title);
+  for (const u of (parsed.fetched || [])) push(u, null);
   if (status === 'جواب' && cited.length === 0 && sources.length) for (const s of sources) push(s.url, s.title);
   if (status === 'جواب' && cited.length === 0) status = 'لا_يوجد';
-  if (status === 'لا_يوجد') return { status: status, answer: 'لم أجد في المصادر المتاحة.', sources: [] };
+  if (status === 'لا_يوجد') return { status: status, answer: 'لم أجد في المصادر المتاحة.', sources: [], provider: provider };
   if (status === 'خارج_النطاق' && !text) text = 'أجيب فقط عن الأسئلة الإسلامية. اسألني عن القرآن أو التفسير أو الحديث أو الفقه أو السيرة.';
-  return { status: status, answer: text, sources: cited };
+  return { status: status, answer: text, sources: cited, provider: provider };
 }
 
 /* ------------------------------------------------------------------ */
@@ -489,6 +560,7 @@ async function ask(text) {
     }
     if (res.status === 'لا_يوجد' && found.searchFailed) res.answer = res.answer + (found.keyInvalid ? ' (مفتاح البحث غير صالح.)' : ' (تعذر الوصول إلى خدمة البحث الآن.)');
     wait.innerHTML = fmt(res.answer);
+    res.sources.provider = res.provider === 'deepseek' ? 'DeepSeek' : 'Gemini';
     addSources(wait, res.sources);
     history.push({ role: 'assistant', content: res.answer });
     if (history.length > MAX_HISTORY * 2) history = history.slice(-MAX_HISTORY * 2);
