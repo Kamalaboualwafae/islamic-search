@@ -1,7 +1,6 @@
 {
   "name": "مساعد البحث الإسلامي",
-  "short_name": "البحث الإسلامي",
-  "description": "مساعد بحث في القرآن والتفسير والحديث والفقه والسيرة، يبحث في المصادر الإسلامية ويجيب بالعربية.",
+  "short_name": "مساعد البحث",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
@@ -13,9 +12,21 @@
   "icons": [
     {
       "src": "icon.svg",
-      "sizes": "any",
+      "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
