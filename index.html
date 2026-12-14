@@ -379,6 +379,17 @@ async function searchByProposal(question) {
   return final;
 }
 
+async function refineQuery(question) {
+  try {
+    const r = await gemini('gemini-3.5-flash-lite', {
+      input: 'أعد فقط استعلام بحث عربي قصير (كلمتان إلى ست كلمات) يجيب عن هذا السؤال، بلا شرح ولا علامات ترقيم.\nالسؤال: ' + question,
+      generation_config: { max_output_tokens: 40 }
+    });
+    const t = (parseInteraction(r).text || '').split('\n')[0].trim();
+    return t.slice(0, 120) || null;
+  } catch (e) { return null; }
+}
+
 async function discover(question) {
   let searchFailed = false, keyInvalid = false;
   try {
@@ -462,7 +473,20 @@ async function ask(text) {
   try {
     const found = await discover(text);
     const sources = found.sources;
-    const res = await answerStep(text, sources, history.slice(0, -1).slice(-MAX_HISTORY));
+    const hist = history.slice(0, -1).slice(-MAX_HISTORY);
+    let res = await answerStep(text, sources, hist);
+    if (res.status === 'لا_يوجد' && sources.length) {
+      const alt = await refineQuery(text);
+      if (alt) {
+        let more = null;
+        try { more = await searchTavily(alt); } catch (e) { more = null; }
+        if (more && more.length) {
+          const merged = sources.concat(more.filter(m => !sources.some(s => s.url === m.url))).slice(0, 6);
+          const second = await answerStep(text, merged, hist);
+          if (second.status !== 'لا_يوجد') res = second;
+        }
+      }
+    }
     if (res.status === 'لا_يوجد' && found.searchFailed) res.answer = res.answer + (found.keyInvalid ? ' (مفتاح البحث غير صالح.)' : ' (تعذر الوصول إلى خدمة البحث الآن.)');
     wait.innerHTML = fmt(res.answer);
     addSources(wait, res.sources);
