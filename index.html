@@ -540,9 +540,11 @@ async function deepseekAnswer(question, srcBlock) {
   let j = {};
   try { j = await r.json(); } catch (e) {}
   if (!r.ok) {
-    const msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-    const err = new Error(msg);
+    const raw = (j && j.error && j.error.message) || ('HTTP ' + r.status);
+    const noMoney = r.status === 402 || /balance|insufficient|quota|credit/i.test(raw);
+    const err = new Error(noMoney ? 'حساب DeepSeek لا يحتوي على رصيد. أضف رصيدا في حساب DeepSeek أو أزل مفتاحه من الإعدادات.' : raw);
     err.status = r.status;
+    err.noMoney = noMoney;
     throw err;
   }
   const text = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
@@ -580,7 +582,7 @@ async function answerStep(question, sources, hist) {
       break;
     } catch (e) {
       lastErr = e;
-      if (e.status === 401 || e.status === 403 || e.status === 429) break;
+      if (e.status === 401 || e.status === 403) break;
       const keyProblem = /api key|API_KEY|credential|permission/i.test(e.message || '');
       if (keyProblem) break;
     }
@@ -600,7 +602,7 @@ async function answerStep(question, sources, hist) {
           parsed = { text: dsText, annotations: [], fetched: fetched };
           provider = 'deepseek';
         }
-      } catch (e2) { lastErr = e2; }
+      } catch (e2) { if (!lastErr || lastErr.status === 429) lastErr = e2; }
     }
   }
 
