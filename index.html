@@ -67,6 +67,8 @@
     <h2>مفتاح Gemini</h2>
     <p>هذا التطبيق يحتاج مفتاح Gemini الخاص بك (مجاني من Google AI Studio). يُحفظ المفتاح في هذا المتصفح فقط ولا يُرسل لأي مكان غير Google.</p>
     <input id="keyin" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
+    <p style="margin:12px 0 6px">مفتاح البحث (Tavily، مجاني) — اختياري، لكن بدونه لن يبحث التطبيق إلا في تفسير القرآن:</p>
+    <input id="tvkeyin" type="password" placeholder="tvly-..." autocomplete="off" spellcheck="false">
     <button id="keysave" type="button">حفظ وبدء</button>
     <small>تحصل على المفتاح من aistudio.google.com/apikey</small>
   </div>
@@ -77,29 +79,17 @@
 /* الإعدادات                                                            */
 /* ------------------------------------------------------------------ */
 const API = 'https://generativelanguage.googleapis.com/v1beta/interactions';
-const API_REVISION = '2026-05-20';
-const DISCOVERY_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash']; // النماذج التي يتيح لها البحث المجاني
-const ANSWER_MODEL = 'gemini-4-hydrogen';
+const ANSWER_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const TAVILY_URL = 'https://api.tavily.com/search';
 const MAX_SEARCHES = 5;
 const MAX_HISTORY = 12;
 const MAX_CHARS = 4000;
 const MAX_TOKENS = 2048;
 
 const ALLOWED_DOMAINS = [
-  'shamela.ws',          // المكتبة الشاملة (ابن كثير، البداية والنهاية، ...)
-  'al-maktaba.org',      // المكتبة الشاملة (نسخة)
-  'islamweb.net',        // إسلام ويب
-  'islamqa.info',        // الإسلام سؤال وجواب
-  'islamhouse.com',      // دار الإسلام
-  'quran.com',           // القرآن + تفاسير
-  'quran.ksu.edu.sa',    // موقع القرآن - جامعة الملك سعود
-  'altafsir.com',        // التفسير - مؤسسة آل البيت
-  'dorar.net',           // الدرر السنية
-  'sunnah.com',          // كتب الحديث
-  'islamway.net',        // طريق الإسلام
-  'binbaz.org.sa',       // موقع الإمام ابن باز
-  'alifta.gov.sa',       // اللجنة الدائمة للإفتاء
-  'dar-alifta.org'       // دار الإفتاء المصرية
+  'shamela.ws', 'al-maktaba.org', 'islamweb.net', 'islamqa.info', 'islamhouse.com',
+  'quran.com', 'quran.ksu.edu.sa', 'altafsir.com', 'dorar.net', 'sunnah.com',
+  'islamway.net', 'binbaz.org.sa', 'alifta.gov.sa', 'dar-alifta.org'
 ];
 
 const SITE_NAMES = {
@@ -123,8 +113,8 @@ const SYSTEM_PROMPT = `You are "مساعد البحث الإسلامي" (Islamic
 
 Rules:
 1. Scope. If the question is not about Islam or the Islamic sciences, say in one or two sentences that you only answer Islamic questions and invite the user to ask one. Do not answer the off-topic question, not even partly.
-2. Research first. The search has already been run for you, on a fixed list of Islamic sites only. At the end of the user message you get the URLs that were found. Read them with the url_context tool before answering, and rely only on what those pages say. Never rely on your own memory.
-3. Prefer primary sources: the Quran, hadith with their grading, and classical works such as Tafsir Ibn Kathir and Al-Bidaya wa'l-Nihaya. For a question about a verse, look for the tafsir of Ibn Kathir. For a historical question, look at Al-Bidaya wa'l-Nihaya.
+2. Research first. The search has already been run for you, on a fixed list of Islamic sites only. At the end of the user message you get the pages that were found. Read them with the url_context tool before answering, and rely only on what those pages say. Never rely on your own memory.
+3. Prefer primary sources: the Quran, hadith with their grading, and classical works such as Tafsir Ibn Kathir and Al-Bidaya wa'l-Nihaya.
 4. Never invent anything. Do not make up verses, hadiths, quotes, page numbers or attributions. Quote Arabic texts exactly as they appear in the pages. If you did not find it in the pages, say clearly that you did not find it in the available sources instead of answering from memory.
 5. Hadith: mention the book or narrator and the grading (sahih, hasan, da'if...) only if the sources state it. If no grading was found, say so.
 6. Fiqh: when scholars differ, present the main positions and who held them, without picking a side unless the sources report a consensus (ijma'). You are not a mufti: for a personal situation, give what the sources say and advise asking a qualified scholar.
@@ -147,13 +137,9 @@ let history = [];
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function fmt(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
-
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { return ''; } }
 function allowedHost(h) { return !!h && ALLOWED_DOMAINS.some(d => h === d || h.endsWith('.' + d)); }
-function siteName(h) {
-  for (const d of ALLOWED_DOMAINS) { if (h === d || h.endsWith('.' + d)) return SITE_NAMES[d] || d; }
-  return h;
-}
+function siteName(h) { for (const d of ALLOWED_DOMAINS) { if (h === d || h.endsWith('.' + d)) return SITE_NAMES[d] || d; } return h; }
 
 function add(role, html) {
   const d = document.createElement('div');
@@ -180,25 +166,31 @@ function addSources(el, sources) {
     const a = document.createElement('a');
     a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
     a.textContent = s.title || s.url;
-    line.appendChild(tag);
-    line.appendChild(a);
+    line.appendChild(tag); line.appendChild(a);
     box.appendChild(line);
   });
   el.appendChild(box);
 }
 
 /* ------------------------------------------------------------------ */
-/* المفتاح                                                              */
+/* المفاتيح                                                             */
 /* ------------------------------------------------------------------ */
-function getKey() { try { return localStorage.getItem('gemini_key') || ''; } catch (e) { return ''; } }
-function setKey(k) { try { localStorage.setItem('gemini_key', k); } catch (e) {} }
+function getKey(n) { try { return localStorage.getItem(n) || ''; } catch (e) { return ''; } }
+function setKey(n, v) { try { localStorage.setItem(n, v); } catch (e) {} }
+function geminiKey() { return getKey('gemini_key'); }
+function tavilyKey() { return getKey('tavily_key'); }
 function gate(on) { $('gate').classList.toggle('on', !!on); }
 
-$('keybtn').addEventListener('click', () => { $('keyin').value = getKey(); gate(true); });
+$('keybtn').addEventListener('click', () => {
+  $('keyin').value = geminiKey();
+  $('tvkeyin').value = tavilyKey();
+  gate(true);
+});
 $('keysave').addEventListener('click', () => {
   const k = $('keyin').value.trim();
   if (!k) return;
-  setKey(k);
+  setKey('gemini_key', k);
+  setKey('tavily_key', $('tvkeyin').value.trim());
   gate(false);
   input.focus();
 });
@@ -207,11 +199,11 @@ $('keysave').addEventListener('click', () => {
 /* نداء Gemini                                                          */
 /* ------------------------------------------------------------------ */
 async function gemini(model, payload) {
-  const key = getKey();
+  const key = geminiKey();
   if (!key) { gate(true); throw new Error('أضف مفتاح Gemini أولا.'); }
   const r = await fetch(API, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key, 'Api-Revision': API_REVISION },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify(Object.assign({ model: model, store: false }, payload))
   });
   let data = {};
@@ -226,10 +218,16 @@ async function gemini(model, payload) {
 }
 
 function parseInteraction(data) {
-  const texts = [], annotations = [];
+  const texts = [], annotations = [], fetched = [];
   const steps = Array.isArray(data && data.steps) ? data.steps : [];
   for (const st of steps) {
-    if (!st || st.type !== 'model_output' || !Array.isArray(st.content)) continue;
+    if (!st) continue;
+    if (st.type === 'url_context_result') {
+      const raw = JSON.stringify(st);
+      const urls = raw.match(/https?:\/\/[^\s"'\\]+/g) || [];
+      for (const u of urls) fetched.push(u.replace(/[),.]+$/, ''));
+    }
+    if (st.type !== 'model_output' || !Array.isArray(st.content)) continue;
     for (const c of st.content) {
       if (!c) continue;
       if (c.type === 'text' && typeof c.text === 'string') {
@@ -240,66 +238,83 @@ function parseInteraction(data) {
   }
   let text = texts.join('\n').trim();
   if (!text && typeof (data && data.output_text) === 'string') text = data.output_text.trim();
-  if (Array.isArray(data && data.annotations)) for (const a of data.annotations) annotations.push(a);
-  return { text: text, annotations: annotations };
+  return { text: text, annotations: annotations, fetched: fetched };
 }
 
 function parseJsonArray(text) {
   if (!text) return [];
   const cleaned = text.replace(/```json/gi, '').replace(/```/g, '');
-  const start = cleaned.indexOf('[');
-  const end = cleaned.lastIndexOf(']');
-  if (start === -1 || end === -1 || end <= start) return [];
-  try {
-    const arr = JSON.parse(cleaned.slice(start, end + 1));
-    return Array.isArray(arr) ? arr : [];
-  } catch (e) { return []; }
+  const a = cleaned.indexOf('['), b = cleaned.lastIndexOf(']');
+  if (a === -1 || b === -1 || b <= a) return [];
+  try { const arr = JSON.parse(cleaned.slice(a, b + 1)); return Array.isArray(arr) ? arr : []; } catch (e) { return []; }
 }
 
 /* ------------------------------------------------------------------ */
-/* 1) البحث: خطوة بحث فقط، محدودة بالمواقع المسموح بها                   */
+/* 1) البحث: محدود بالمواقع المسموح بها                                  */
 /* ------------------------------------------------------------------ */
-async function discover(question) {
-  const domains = ALLOWED_DOMAINS.map(d => '- ' + d).join('\n');
-  const prompt = 'أنت خطوة بحث فقط. لا تجب عن السؤال ولا تشرح شيئا.\n' +
-    'ابحث في Google باستخدام أداة البحث عن أفضل الصفحات التي تجيب عن السؤال التالي.\n' +
-    'قيود صارمة:\n' +
-    '- لا تستعمل إلا هذه المواقع فقط:\n' + domains + '\n' +
-    '- استعمل في كل استعلام صيغة site: مثل: site:islamweb.net تفسير آية الكرسي\n' +
-    '- لا تذكر أي موقع خارج هذه القائمة، ولا أي رابط خارجها.\n' +
-    'أعد فقط مصفوفة JSON بهذا الشكل بلا أي نص آخر:\n' +
-    '[{"url":"https://...","title":"عنوان الصفحة"}]\n\n' +
-    'السؤال: ' + question;
-
-  let lastErr = null;
-  for (const model of DISCOVERY_MODELS) {
-    try {
-      const data = await gemini(model, {
-        input: prompt,
-        tools: [{ type: 'google_search' }],
-        generation_config: { max_output_tokens: 1024 }
-      });
-      const parsed = parseInteraction(data);
-      const found = [];
-      const push = (url, title) => {
-        if (!url) return;
-        const h = hostOf(url);
-        if (!allowedHost(h)) return;
-        if (found.some(x => x.url === url)) return;
-        found.push({ url: url, title: (title || h).trim() });
-      };
-      for (const a of parsed.annotations) { if (a && a.url) push(a.url, a.title); }
-      for (const it of parseJsonArray(parsed.text)) { if (it && it.url) push(it.url, it.title); }
-      return found.slice(0, MAX_SEARCHES);
-    } catch (e) {
-      lastErr = e;
-      const msg = (e && e.message) || '';
-      const keyProblem = /api key|API_KEY|credential|permission|unauthenticated/i.test(msg);
-      // مفتاح خاطئ أو حصة منتهية: لا فائدة من تجربة نموذج آخر
-      if (e.status === 401 || e.status === 403 || e.status === 429 || (e.status === 400 && keyProblem)) break;
-    }
+function normList(urls) {
+  const out = [];
+  for (const u of urls) {
+    if (!u) continue;
+    const h = hostOf(u);
+    if (!allowedHost(h)) continue;
+    if (out.some(x => x.url === u)) continue;
+    out.push({ url: u, title: siteName(h) });
   }
-  throw lastErr || new Error('تعذر البحث في المصادر.');
+  return out;
+}
+
+async function searchTavily(question) {
+  const key = tavilyKey();
+  if (!key) return null;
+  const r = await fetch(TAVILY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+    body: JSON.stringify({ query: question, search_depth: 'basic', max_results: MAX_SEARCHES, include_domains: ALLOWED_DOMAINS, include_domains_mode: 'restrict', include_raw_content: false, include_answer: false })
+  });
+  let data = {};
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const err = new Error((data && data.detail && (data.detail.error || data.detail)) || ('HTTP ' + r.status));
+    err.status = r.status;
+    throw err;
+  }
+  const items = (data.results || []).map(x => ({ url: x.url, title: x.title || siteName(hostOf(x.url)) }));
+  const kept = normList(items.map(i => i.url));
+  return kept.map(s => {
+    const hit = items.find(i => i.url === s.url);
+    return { url: s.url, title: (hit && hit.title) || s.title };
+  }).slice(0, MAX_SEARCHES);
+}
+
+/* مسار القرآن والتفسير: واجهة quran.com نفسها، بلا بحث خارجي */
+async function searchQuran(question) {
+  try {
+    const ref = await gemini('gemini-3.5-flash-lite', {
+      input: 'إن كان السؤال عن آية قرآنية محددة فأعد فقط مرجعها بصيغة سورة:آية مثل 2:255. وإن لم يكن عن آية محددة فأعد فقط الكلمة: لا. لا تكتب أي شيء آخر.\n\nالسؤال: ' + question,
+      generation_config: { max_output_tokens: 32 }
+    });
+    const parsed = parseInteraction(ref);
+    const m = (parsed.text || '').match(/(\d{1,3})\s*:\s*(\d{1,3})/);
+    if (!m) return [];
+    const surah = parseInt(m[1], 10), ayah = parseInt(m[2], 10);
+    if (!surah || !ayah || surah > 114) return [];
+    const r = await fetch('https://api.quran.com/api/v4/tafsirs/ar-tafsir-ibn-kathir/by_ayah/' + surah + ':' + ayah);
+    if (!r.ok) return [];
+    const j = await r.json();
+    const raw = (j.tafsir && j.tafsir.text) || '';
+    const clean = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (clean.length < 80) return [];
+    return [{ url: 'https://quran.com/' + surah + '/' + ayah, title: 'تفسير ابن كثير — الآية ' + surah + ':' + ayah, text: clean.slice(0, 4000) }];
+  } catch (e) { return []; }
+}
+
+async function discover(question) {
+  const viaTavily = await searchTavily(question);
+  if (viaTavily && viaTavily.length) return viaTavily;
+  const viaQuran = await searchQuran(question);
+  if (viaQuran && viaQuran.length) return viaQuran;
+  return [];
 }
 
 /* ------------------------------------------------------------------ */
@@ -307,48 +322,50 @@ async function discover(question) {
 /* ------------------------------------------------------------------ */
 function historyBlock(hist) {
   if (!hist.length) return '';
-  const lines = hist.map(m => (m.role === 'user' ? 'سؤال سابق: ' : 'جواب سابق: ') + m.content);
-  return 'سياق المحادثة السابقة:\n' + lines.join('\n') + '\n\n';
+  return 'سياق المحادثة السابقة:\n' + hist.map(m => (m.role === 'user' ? 'سؤال سابق: ' : 'جواب سابق: ') + m.content).join('\n') + '\n\n';
 }
 
 async function answerStep(question, sources, hist) {
   const srcBlock = sources.length
-    ? sources.map((s, i) => (i + 1) + '. ' + s.url + '  (' + (s.title || '') + ')').join('\n')
+    ? sources.map((s, i) => (i + 1) + '. ' + s.url + '  (' + (s.title || '') + ')' + (s.text ? '\n   نص جاهز من هذه الصفحة: ' + s.text.slice(0, 3500) : '')).join('\n')
     : 'لم يُعثر على أي صفحة في المواقع المسموح بها.';
-  const inputText = historyBlock(hist) +
-    'السؤال الحالي: ' + question + '\n\n' +
-    'المصادر التي عُثر عليها في المواقع الإسلامية المسموح بها:\n' + srcBlock;
+  const inputText = historyBlock(hist) + 'السؤال الحالي: ' + question + '\n\nالمصادر التي عُثر عليها في المواقع الإسلامية المسموح بها:\n' + srcBlock;
 
-  const data = await gemini(ANSWER_MODEL, {
-    system_instruction: SYSTEM_PROMPT,
-    input: inputText,
-    tools: [{ type: 'url_context' }],
-    generation_config: { max_output_tokens: MAX_TOKENS }
-  });
+  let data = null, lastErr = null;
+  for (const model of ANSWER_MODELS) {
+    try {
+      data = await gemini(model, { system_instruction: SYSTEM_PROMPT, input: inputText, tools: [{ type: 'url_context' }], generation_config: { max_output_tokens: MAX_TOKENS } });
+      break;
+    } catch (e) {
+      lastErr = e;
+      if (e.status === 401 || e.status === 403 || e.status === 429) break;
+      const keyProblem = /api key|API_KEY|credential|permission/i.test(e.message || '');
+      if (keyProblem) break;
+    }
+  }
+  if (!data) throw lastErr || new Error('تعذر الحصول على جواب.');
 
   const parsed = parseInteraction(data);
   let text = parsed.text || '';
-
   let status = 'جواب';
   const m = text.match(/\[\[\s*(جواب|لا_يوجد|خارج_النطاق)\s*\]\]/);
   if (m) status = m[1];
   text = text.replace(/\[\[\s*(جواب|لا_يوجد|خارج_النطاق)\s*\]\]/g, '').trim();
 
-  // المصادر المعروضة: فقط روابط من المواقع المسموح بها
   const cited = [];
-  for (const a of parsed.annotations) {
-    if (!a || !a.url) continue;
-    const h = hostOf(a.url);
-    if (!allowedHost(h)) continue;
-    if (cited.some(x => x.url === a.url)) continue;
-    cited.push({ url: a.url, title: (a.title || siteName(h)).trim() });
-  }
-
-  // حماية: لا جواب بلا مصدر
+  const push = (url, title) => {
+    if (!url) return;
+    const h = hostOf(url);
+    if (!allowedHost(h)) return;
+    if (cited.some(x => x.url === url)) return;
+    cited.push({ url: url, title: title || siteName(h) });
+  };
+  for (const a of parsed.annotations) if (a && a.url) push(a.url, a.title);
+  for (const u of parsed.fetched) push(u, null);
+  if (status === 'جواب' && cited.length === 0 && sources.length) for (const s of sources) push(s.url, s.title);
   if (status === 'جواب' && cited.length === 0) status = 'لا_يوجد';
   if (status === 'لا_يوجد') return { status: status, answer: 'لم أجد في المصادر المتاحة.', sources: [] };
   if (status === 'خارج_النطاق' && !text) text = 'أجيب فقط عن الأسئلة الإسلامية. اسألني عن القرآن أو التفسير أو الحديث أو الفقه أو السيرة.';
-
   return { status: status, answer: text, sources: cited };
 }
 
@@ -372,9 +389,9 @@ async function ask(text) {
   } catch (e) {
     const s = e.status;
     let msg = e.message || 'حدث خطأ';
-    if (s === 400 || s === 401 || s === 403) msg = 'المفتاح غير صحيح أو غير مسموح. اضغط "المفتاح" وأدخل مفتاح Gemini الصحيح.';
-    else if (s === 429) msg = 'كثرة الطلبات أو انتهت حصة اليوم المجانية. حاول بعد قليل.';
-    else if (s === 500 || s === 503) msg = 'خدمة Gemini مشغولة الآن. حاول بعد قليل.';
+    if (s === 400 || s === 401 || s === 403) msg = 'المفتاح غير صحيح أو غير مسموح. اضغط "المفتاح" وأدخل المفتاح الصحيح.';
+    else if (s === 429) msg = 'انتهت حصة اليوم المجانية. حاول غدا أو راجع حسابك في Google AI Studio.';
+    else if (s === 500 || s === 502 || s === 503) msg = 'خدمة Gemini مشغولة الآن. حاول بعد قليل.';
     wait.innerHTML = '⚠️ ' + esc(msg);
     history.pop();
   } finally {
@@ -396,7 +413,8 @@ input.addEventListener('keydown', e => {
 });
 document.querySelectorAll('#chips button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
 
-if (!getKey()) gate(true);
+if (!geminiKey()) gate(true);
 </script>
+
 </body>
 </html>
