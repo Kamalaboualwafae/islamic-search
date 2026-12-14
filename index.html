@@ -15,6 +15,8 @@
   #keybtn { position:absolute; inset-inline-start:12px; top:14px; background:transparent; border:1px solid rgba(255,255,255,.5);
             color:#fff; border-radius:10px; padding:4px 9px; font:inherit; font-size:.75rem; cursor:pointer; }
   #chat { flex:1; overflow-y:auto; padding:14px; max-width:760px; width:100%; margin:0 auto; }
+  .mode { background:#fff8e1; border-bottom:1px solid #f0e0b0; color:#7a5b00; font-size:.78rem; padding:7px 14px; text-align:center; line-height:1.6; }
+  .mode.off { display:none; }
   .msg { padding:10px 14px; border-radius:14px; margin:8px 0; line-height:1.8; white-space:pre-wrap; max-width:92%; }
   .user { background:var(--green); color:#fff; margin-inline-start:auto; border-bottom-right-radius:4px; }
   .bot { background:#fff; border:1px solid #dfe5e1; margin-inline-end:auto; border-bottom-left-radius:4px; }
@@ -48,6 +50,7 @@
   <p>يجيب فقط عن الأسئلة الدينية، ويبحث في مواقع إسلامية متخصصة</p>
   <button id="keybtn" type="button">المفتاح</button>
 </header>
+<div id="mode" class="mode off"></div>
 <div id="chat">
   <div class="msg bot">السلام عليكم ورحمة الله وبركاته 👋
 اسألني عن القرآن والتفسير والحديث والفقه والسيرة والتاريخ الإسلامي، وسأبحث لك في المصادر الإسلامية.</div>
@@ -192,8 +195,17 @@ $('keysave').addEventListener('click', () => {
   setKey('gemini_key', k);
   setKey('tavily_key', $('tvkeyin').value.trim());
   gate(false);
+  updateMode();
   input.focus();
 });
+
+function updateMode() {
+  const el = $('mode');
+  if (!el) return;
+  const has = !!tavilyKey();
+  el.textContent = has ? '' : 'تنبيه: بدون مفتاح البحث، يجيب التطبيق حاليا عن القرآن والتفسير فقط (تفسير ابن كثير)، ولا يبحث في بقية المواقع.';
+  el.classList.toggle('off', has);
+}
 
 /* ------------------------------------------------------------------ */
 /* نداء Gemini                                                          */
@@ -295,10 +307,11 @@ async function searchQuran(question) {
       generation_config: { max_output_tokens: 32 }
     });
     const parsed = parseInteraction(ref);
-    const m = (parsed.text || '').match(/(\d{1,3})\s*:\s*(\d{1,3})/);
+    const ascii = (parsed.text || '').replace(/[\u0660-\u0669]/g, d => String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)));
+    const m = ascii.match(/(\d{1,3})\s*[:\/\-\u060c\u061b]\s*(\d{1,3})/);
     if (!m) return [];
     const surah = parseInt(m[1], 10), ayah = parseInt(m[2], 10);
-    if (!surah || !ayah || surah > 114) return [];
+    if (!surah || !ayah || surah > 114 || ayah > 286) return [];
     const r = await fetch('https://api.quran.com/api/v4/tafsirs/ar-tafsir-ibn-kathir/by_ayah/' + surah + ':' + ayah);
     if (!r.ok) return [];
     const j = await r.json();
@@ -413,6 +426,7 @@ input.addEventListener('keydown', e => {
 });
 document.querySelectorAll('#chips button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
 
+updateMode();
 if (!geminiKey()) gate(true);
 </script>
 
