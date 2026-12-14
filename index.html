@@ -162,9 +162,6 @@
     <label for="tvkeyin">Tavily API key</label>
     <input id="tvkeyin" type="password" placeholder="tvly-..." autocomplete="off" spellcheck="false">
     <div class="hint">من tavily.com — مجاني، للبحث في المواقع المحددة</div>
-    <label for="dskeyin">DeepSeek API key</label>
-    <input id="dskeyin" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
-    <div class="hint">من platform.deepseek.com — يُستعمل للجواب إذا كان Gemini مشغولا</div>
     <button class="save" id="keysave" type="button">حفظ</button>
     <button class="close" id="gateclose" type="button">إغلاق</button>
   </div>
@@ -175,7 +172,6 @@
 /* ------------------------------------------------------------------ */
 const API = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const ANSWER_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
-const DEEPSEEK_MODELS = ['deepseek-flash', 'deepseek-v4-pro'];
 const TAVILY_URL = 'https://api.tavily.com/search';
 const MAX_SEARCHES = 5;
 const MAX_HISTORY = 12;
@@ -318,13 +314,11 @@ function getKey(n) { try { return localStorage.getItem(n) || ''; } catch (e) { r
 function setKey(n, v) { try { localStorage.setItem(n, v); } catch (e) {} }
 function geminiKey() { return getKey('gemini_key'); }
 function tavilyKey() { return getKey('tavily_key'); }
-function deepseekKey() { return getKey('deepseek_key'); }
 function gate(on) { $('gate').classList.toggle('on', !!on); }
 
 $('keybtn').addEventListener('click', () => {
   $('keyin').value = geminiKey();
   $('tvkeyin').value = tavilyKey();
-  $('dskeyin').value = deepseekKey();
   gate(true);
 });
 $('keysave').addEventListener('click', () => {
@@ -332,7 +326,6 @@ $('keysave').addEventListener('click', () => {
   if (!k) return;
   setKey('gemini_key', k);
   setKey('tavily_key', $('tvkeyin').value.trim());
-  setKey('deepseek_key', $('dskeyin').value.trim());
   gate(false);
   updateMode();
   input.focus();
@@ -562,41 +555,6 @@ function historyBlock(hist) {
   return 'سياق المحادثة السابقة:\n' + hist.map(m => (m.role === 'user' ? 'سؤال سابق: ' : 'جواب سابق: ') + m.content).join('\n') + '\n\n';
 }
 
-async function deepseekAnswer(question, srcBlock) {
-  const key = (deepseekKey() || '').replace(/[^\x21-\x7E]/g, '');
-  if (!key) throw new Error('no deepseek key');
-  const sys = SYSTEM_PROMPT + '\n\nYou cannot browse. The pages below were already read for you; answer only from their text.';
-  const user = 'السؤال: ' + question + '\n\nنصوص الصفحات التي عُثر عليها في المواقع الإسلامية المسموح بها:\n' + srcBlock;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 90000);
-  let r;
-  try {
-    r = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify({ model: DEEPSEEK_MODELS[0], messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], max_tokens: MAX_TOKENS, temperature: 0.2, stream: false }),
-      signal: ctrl.signal
-    });
-  } catch (e) {
-    clearTimeout(timer);
-    const t = new Error('انتهت مهلة الاتصال بـ DeepSeek. حاول مرة أخرى.');
-    t.status = 504;
-    throw t;
-  }
-  clearTimeout(timer);
-  let j = {};
-  try { j = await r.json(); } catch (e) {}
-  if (!r.ok) {
-    const raw = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-    const noMoney = r.status === 402 || /balance|insufficient|quota|credit/i.test(raw);
-    const err = new Error(noMoney ? 'حساب DeepSeek لا يحتوي على رصيد. أضف رصيدا في حساب DeepSeek أو أزل مفتاحه من الإعدادات.' : raw);
-    err.status = r.status;
-    err.noMoney = noMoney;
-    throw err;
-  }
-  const text = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
-  return text;
-}
 
 /* استخراج نصوص الصفحات عبر Gemini ثم تركيب الجواب بأي مزود */
 async function extractSources(sources) {
@@ -620,7 +578,7 @@ async function answerStep(question, sources, hist) {
   const inputText = historyBlock(hist) + 'السؤال الحالي: ' + question + '\n\nالمصادر التي عُثر عليها في المواقع الإسلامية المسموح بها:\n' + srcBlock;
 
   const sysPrompt = thinkOn ? SYSTEM_PROMPT + '\n\nThink carefully before answering: check every quotation against the pages, and be thorough.' : SYSTEM_PROMPT;
-  let parsed = null, data = null, lastErr = null, provider = 'gemini';
+  let parsed = null, data = null, lastErr = null;
 
   for (const model of ANSWER_MODELS) {
     try {
@@ -632,24 +590,6 @@ async function answerStep(question, sources, hist) {
       if (e.status === 401 || e.status === 403) break;
       const keyProblem = /api key|API_KEY|credential|permission/i.test(e.message || '');
       if (keyProblem) break;
-    }
-  }
-
-  if (!parsed && deepseekKey()) {
-    let block = sources.filter(s => s.text).map((s, i) => (i + 1) + '. ' + s.url + '  (' + (s.title || '') + ')\n   نص جاهز من هذه الصفحة: ' + s.text.slice(0, 3500)).join('\n');
-    let fetched = block ? sources.filter(s => s.text).map(s => s.url) : [];
-    if (!block) {
-      const ex = await extractSources(sources);
-      if (ex && ex.text) { block = ex.text; fetched = ex.fetched || []; }
-    }
-    if (block) {
-      try {
-        const dsText = await deepseekAnswer(question, block);
-        if (dsText) {
-          parsed = { text: dsText, annotations: [], fetched: fetched };
-          provider = 'deepseek';
-        }
-      } catch (e2) { if (!lastErr || lastErr.status === 429) lastErr = e2; }
     }
   }
 
@@ -750,9 +690,9 @@ if (!geminiKey()) gate(true);
 const gateclose = document.getElementById('gateclose');
 if (gateclose) gateclose.addEventListener('click', () => gate(false));
 const plusbtn = document.getElementById('plusbtn');
-if (plusbtn) plusbtn.addEventListener('click', () => { $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); $('dskeyin').value = deepseekKey(); gate(true); });
+if (plusbtn) plusbtn.addEventListener('click', () => { $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); gate(true); });
 const menubtn = document.getElementById('menubtn');
-if (menubtn) menubtn.addEventListener('click', () => { $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); $('dskeyin').value = deepseekKey(); gate(true); });
+if (menubtn) menubtn.addEventListener('click', () => { $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); gate(true); });
 const searchbtn = document.getElementById('searchbtn');
 if (searchbtn) searchbtn.addEventListener('click', () => { searchOn = !searchOn; searchbtn.classList.toggle('on', searchOn); });
 const thinkbtn = document.getElementById('thinkbtn');
