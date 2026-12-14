@@ -659,6 +659,10 @@ async function answerStep(question, sources, hist) {
   if (m) status = m[1];
   text = text.replace(/\[\[\s*(جواب|لا_يوجد|خارج_النطاق)\s*\]\]/g, '').trim();
   text = text.replace(/[\s*]*(?:المصادر|المصدر)\s*:?\s*$/, '').trim();
+  const srcHead = /(?:^|\n)[ \t*_#]*(?:المصادر|المراجع|المصادر والمراجع)[ \t]*:?[ \t]*(?=\n|$)/g;
+  let mm, cutAt = -1;
+  while ((mm = srcHead.exec(text))) cutAt = mm.index;
+  if (cutAt > 0 && cutAt > text.length * 0.5) text = text.slice(0, cutAt).trim();
 
   const cited = [];
   const push = (url, title) => {
