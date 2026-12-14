@@ -53,7 +53,7 @@
     flex: 1 1 auto; background: none; border: 0; outline: none; color: var(--ink); font: inherit; font-size: 16px; min-width: 0;
   }
   .searchfield input::placeholder { color: #6d6e76; }
-  .topics { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 12px; margin-bottom: 8px; scrollbar-width: none; }
+  .topics { display: flex; gap: 14px; overflow-x: auto; padding: 10px 8px 16px; margin: 0 -8px 10px; scrollbar-width: none; scroll-behavior: smooth; }
   .topics::-webkit-scrollbar { display: none; }
   .topic { flex: 0 0 auto; width: 68px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--muted); font: inherit; }
   .topic .ring {
@@ -82,6 +82,7 @@
   }
   .msg.bot { font-size: 17px; line-height: 1.7; }
   .msg.bot p { margin: 0 0 12px; }
+  .msg.bot p.lead { font-size: 19px; font-weight: 600; line-height: 1.6; margin-bottom: 14px; }
   .msg.bot p:last-child { margin-bottom: 0; }
   .msg.bot ul.list { margin: 0 0 12px; padding: 0; list-style: none; }
   .msg.bot ul.list li { position: relative; padding-inline-start: 20px; margin-bottom: 8px; }
@@ -240,12 +241,12 @@
     <div id="gate" class="on">
       <div class="fieldset">
         <label for="keyin">Gemini API key</label>
-        <input id="keyin" type="password" placeholder="AQ.A..." autocomplete="off" spellcheck="false">
+        <input id="keyin" type="password" placeholder="الصق مفتاح Gemini هنا" autocomplete="off" spellcheck="false">
         <div class="hint">من aistudio.google.com/apikey — مجاني</div>
       </div>
       <div class="fieldset">
         <label for="tvkeyin">Tavily API key</label>
-        <input id="tvkeyin" type="password" placeholder="tvly-..." autocomplete="off" spellcheck="false">
+        <input id="tvkeyin" type="password" placeholder="الصق مفتاح Tavily هنا" autocomplete="off" spellcheck="false">
         <div class="hint">من tavily.com — مجاني، للبحث في المواقع المحددة</div>
       </div>
       <button class="btn" id="keysave" type="button">حفظ</button>
@@ -389,7 +390,7 @@ function inlineMd(s) {
 }
 function fmt(s) {
   const lines = String(s).split(/\n/);
-  let out = '', inList = false;
+  let out = '', inList = false, first = true;
   const closeList = () => { if (inList) { out += '</ul>'; inList = false; } };
   for (const raw of lines) {
     let line = raw.replace(/^[\s\u200f]+/, '').replace(/[\s\u200f]+$/, '');
@@ -400,7 +401,8 @@ function fmt(s) {
       out += '<li>' + inlineMd(m[1].trim()) + '</li>';
     } else {
       closeList();
-      out += '<p>' + inlineMd(line) + '</p>';
+      out += '<p' + (first ? ' class="lead"' : '') + '>' + inlineMd(line) + '</p>';
+      first = false;
     }
   }
   closeList();
@@ -453,6 +455,8 @@ function rankSources(list, question) {
 
 function cleanTitle(t, name) {
   let out = String(t || '').replace(/\s+/g, ' ').trim();
+  const lead = new RegExp('^\\s*' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*') + '\\s*(?:[.:\-–|,\u060c]|com|net|org)*\\s*', 'i');
+  out = out.replace(lead, '').trim();
   const i = out.indexOf(name);
   if (i > 0) out = out.slice(0, i).trim().replace(/[-–|,\u060c]\s*$/, '').trim();
   return out.slice(0, 140);
@@ -465,6 +469,7 @@ function addSources(el, sources) {
   lbl.className = 'lbl';
   lbl.textContent = 'المصادر';
   box.appendChild(lbl);
+  const stripDomain = (t) => String(t || '').replace(/^\s*[A-Za-z0-9.\-]+\s*\.(com|net|org|info|sa|ws)\s*[-–|:\u060c]?\s*/i, '').trim();
   const groups = new Map();
   sources.forEach(s => {
     if (!/^https?:\/\//i.test(s.url)) return;
@@ -484,7 +489,7 @@ function addSources(el, sources) {
     items.forEach(s => {
       const a = document.createElement('a');
       a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.textContent = cleanTitle(s.title, name) || s.url;
+      a.textContent = stripDomain(cleanTitle(s.title, name)) || s.url;
       g.appendChild(a);
     });
     box.appendChild(g);
@@ -1313,6 +1318,13 @@ const gofavs = document.getElementById('gofavs');
 if (gofavs) gofavs.addEventListener('click', (e) => { e.preventDefault(); showView('favs'); });
 form.addEventListener('submit', () => { setTimeout(closeSheet, 30); });
 renderHome();
+(function resetTopics() {
+  const t = document.getElementById('topics');
+  if (!t) return;
+  const fix = () => { t.scrollLeft = t.scrollWidth; };
+  fix();
+  setTimeout(fix, 120);
+})();
 </script>
 </body>
 </html>
