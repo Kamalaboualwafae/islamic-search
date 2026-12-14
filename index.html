@@ -5,13 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="icon" href="data:,">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="مساعد البحث الإسلامي">
-
 <title>مساعد البحث الإسلامي</title>
 <style>
   :root {
@@ -120,6 +113,28 @@
   .sheet .close { margin-top: 10px; width: 100%; background: none; color: var(--muted); border: 0; padding: 12px; font: inherit; font-size: 14px; cursor: pointer; }
   .hint { color: #6d6e73; font-size: 12px; margin-top: 8px; line-height: 1.7; }
   .err { color: #e0837a; }
+
+  .acts { display: flex; gap: 18px; margin-top: 14px; flex-wrap: wrap; }
+  .acts button { background: none; border: 0; color: #8e9096; font: inherit; font-size: 13px; padding: 4px 0; cursor: pointer; }
+  .acts button:active { color: var(--ink); }
+  .acts button.done { color: #6d6e73; }
+  .panel { position: fixed; inset: 0; background: var(--bg); display: none; z-index: 30; flex-direction: column; }
+  .panel.on { display: flex; }
+  .panel .phead { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
+  .panel .phead h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .panel .pbody { flex: 1 1 auto; overflow-y: auto; padding: 4px 16px 40px; }
+  .pitem { padding: 16px 0 14px; }
+  .pitem .pq { color: var(--ink); font-size: 15px; line-height: 1.75; }
+  .pitem .pa { color: var(--muted); font-size: 13.5px; line-height: 1.8; margin-top: 6px; }
+  .pitem .prow { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+  .pitem .prow button { background: none; border: 0; color: #8e9096; font: inherit; font-size: 13px; padding: 2px 0; cursor: pointer; }
+  .pempty { color: var(--muted); font-size: 14px; padding: 26px 0; }
+  .starters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .starters button { background: #17181a; color: #c9cbd0; border: 0; border-radius: 18px; padding: 9px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .starters button:active { background: #202226; }
+  .toast { position: fixed; left: 50%; bottom: 104px; transform: translateX(-50%); background: #1c1d20; color: #e7e7e9; padding: 9px 16px; border-radius: 14px; font-size: 13px; opacity: 0; transition: opacity .18s; pointer-events: none; z-index: 40; }
+  .toast.on { opacity: 1; }
+  .mrow { display: block; width: 100%; text-align: right; background: none; border: 0; color: var(--ink); font: inherit; font-size: 16px; padding: 16px 0; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -135,8 +150,14 @@
 <div id="mode" class="off"></div>
 <div id="chat">
   <div class="msg bot">السلام عليكم ورحمة الله وبركاته.
-اسألني عن القرآن والتفسير والحديث والفقه والسيرة والتاريخ الإسلامي، وسأبحث لك في المصادر الإسلامية.</div>
-
+اسألني عن القرآن والتفسير والحديث والفقه والسيرة والتاريخ الإسلامي، وسأبحث لك في المصادر الإسلامية.
+    <div class="starters" id="starters">
+      <button type="button">ما تفسير آية الكرسي؟</button>
+      <button type="button">ما درجة حديث: من غشنا فليس منا؟</button>
+      <button type="button">ما حكم الجمع بين الظهر والعصر في السفر؟</button>
+      <button type="button">ماذا حدث في غزوة بدر؟</button>
+    </div>
+  </div>
 </div>
 <div class="composer">
   <form id="form">
@@ -159,6 +180,28 @@
     </button>
   </div>
 </div>
+
+
+<div id="menu" class="panel">
+  <div class="phead"><h2>القائمة</h2><button class="iconbtn" type="button" id="menuclos" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="pbody">
+    <button class="mrow" type="button" id="mrowsettings">الإعدادات والمفاتيح</button>
+    <button class="mrow" type="button" id="mrowfavs">المحفوظات</button>
+    <button class="mrow" type="button" id="mrowhist">آخر الأسئلة</button>
+  </div>
+</div>
+
+<div id="favs" class="panel">
+  <div class="phead"><h2>المحفوظات</h2><button class="iconbtn" type="button" id="favsclos" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="pbody" id="favsbody"></div>
+</div>
+
+<div id="hist" class="panel">
+  <div class="phead"><h2>آخر الأسئلة</h2><button class="iconbtn" type="button" id="histclos" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="pbody" id="histbody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <div id="gate">
   <div class="sheet">
@@ -740,7 +783,10 @@ async function answerStep(question, sources, hist, onDelta) {
 async function ask(text) {
   const chips = document.getElementById('chips');
   if (chips) chips.remove();
+  const starters = document.getElementById('starters');
+  if (starters) starters.remove();
   history.push({ role: 'user', content: text.slice(0, MAX_CHARS) });
+  addQuestionToHistory(text);
   add('user', esc(text));
   const wait = add('bot', '<div class="ans">جارٍ البحث في المصادر الإسلامية…</div><div class="srcwrap"></div>');
   const ansEl = wait.querySelector('.ans');
@@ -780,6 +826,7 @@ async function ask(text) {
     if (res.status === 'لا_يوجد' && found.searchFailed) res.answer = res.answer + (found.keyInvalid ? ' (مفتاح البحث غير صالح.)' : ' (تعذر الوصول إلى خدمة البحث الآن.)');
     ansEl.innerHTML = fmt(res.answer);
     if (res.status === 'لا_يوجد') showSources([]); else showSources(res.sources.length ? res.sources : sources);
+    addActions(wait, text, { answer: res.answer, sources: res.status === 'لا_يوجد' ? [] : (res.sources.length ? res.sources : sources) });
     history.push({ role: 'assistant', content: res.answer });
     if (history.length > MAX_HISTORY * 2) history = history.slice(-MAX_HISTORY * 2);
   } catch (e) {
@@ -798,6 +845,218 @@ async function ask(text) {
     input.focus();
     chat.scrollTop = chat.scrollHeight;
   }
+}
+
+
+/* ------------------------------------------------------------------ */
+/* المحفوظات والأسئلة والمشاركة                                         */
+/* ------------------------------------------------------------------ */
+function readList(name) {
+  try { const v = JSON.parse(localStorage.getItem(name) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function writeList(name, arr) { try { localStorage.setItem(name, JSON.stringify(arr)); } catch (e) {} }
+function addQuestionToHistory(q) {
+  const l = readList('qhist').filter(x => x && x.q !== q);
+  l.unshift({ q: q, ts: Date.now() });
+  writeList('qhist', l.slice(0, 40));
+}
+function saveFav(q, res) {
+  const l = readList('favs').filter(x => x && !(x.q === q && x.a === res.answer));
+  l.unshift({
+    id: String(Date.now()), q: q, a: res.answer, ts: Date.now(),
+    src: (res.sources || []).map(s => ({ site: siteName(hostOf(s.url)), url: s.url, title: s.title || '' }))
+  });
+  writeList('favs', l.slice(0, 200));
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 1600);
+}
+function sourcesText(res) {
+  const src = res.sources || [];
+  if (!src.length) return '';
+  const lines = [];
+  src.forEach(s => {
+    const nm = siteName(hostOf(s.url));
+    const line = '• ' + nm + ': ' + (s.title || s.url) + ' — ' + s.url;
+    if (!lines.some(x => x.indexOf(nm + ':') === 0 && x.indexOf(s.url) !== -1)) lines.push(line);
+  });
+  return '\n\nالمصادر:\n' + lines.join('\n');
+}
+function answerText(q, res) {
+  return 'سؤال: ' + q + '\n\n' + res.answer + sourcesText(res) + '\n\n— مساعد البحث الإسلامي';
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) { return false; }
+}
+function renderAnswerImage(q, res) {
+  const W = 1080, PAD = 72;
+  const FONT = '-apple-system, BlinkMacSystemFont, "Noto Sans Arabic", Tahoma, Arial, sans-serif';
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const wrap = (text, font, maxW) => {
+    ctx.font = font;
+    const words = String(text || '').split(/\s+/);
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else { line = t; }
+    }
+    if (line) lines.push(line);
+    return lines;
+  };
+  const qF = '30px ' + FONT, aF = '36px ' + FONT, sF = '26px ' + FONT;
+  const maxW = W - PAD * 2;
+  const qL = wrap(q, qF, maxW);
+  const aL = wrap(res.answer, aF, maxW);
+  const srcList = [];
+  (res.sources || []).forEach(s => {
+    const nm = siteName(hostOf(s.url));
+    const line = nm + ' — ' + (s.title || s.url);
+    if (!srcList.some(x => x.indexOf(nm + ' —') === 0 && x === line)) srcList.push(line);
+  });
+  const sL = [].concat.apply([], srcList.map(l => wrap(l, sF, maxW)));
+  const qLH = 46, aLH = 58, sLH = 40;
+  const H = PAD + qL.length * qLH + 34 + aL.length * aLH + (sL.length ? 46 + sL.length * sLH : 0) + 96;
+  c.width = W; c.height = H;
+  ctx.fillStyle = '#0b0b0c';
+  ctx.fillRect(0, 0, W, H);
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  const x = W - PAD;
+  let y = PAD;
+  ctx.font = qF; ctx.fillStyle = '#9a9a9f';
+  qL.forEach(l => { ctx.fillText(l, x, y); y += qLH; });
+  y += 34;
+  ctx.font = aF; ctx.fillStyle = '#ececec';
+  aL.forEach(l => { ctx.fillText(l, x, y); y += aLH; });
+  if (sL.length) {
+    y += 26;
+    ctx.font = sF; ctx.fillStyle = '#8e9096';
+    sL.forEach(l => { ctx.fillText(l, x, y); y += sLH; });
+  }
+  ctx.font = '24px ' + FONT; ctx.fillStyle = '#5c5d62';
+  ctx.fillText('مساعد البحث الإسلامي', x, H - 56);
+  return c;
+}
+async function shareAnswer(q, res) {
+  const text = answerText(q, res);
+  try {
+    const c = renderAnswerImage(q, res);
+    const blob = await new Promise(r => { try { c.toBlob(r, 'image/png'); } catch (e) { r(null); } });
+    if (blob) {
+      const file = (typeof File === 'function') ? new File([blob], 'answer.png', { type: 'image/png' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        try { await navigator.share({ files: [file], text: text }); return; } catch (e) {}
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'answer.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('حُفظت الصورة');
+      return;
+    }
+  } catch (e) {}
+  if (navigator.share) {
+    try { await navigator.share({ text: text }); return; } catch (e) {}
+  }
+  const ok = await copyText(text);
+  toast(ok ? 'نُسخ الجواب' : 'تعذر النسخ');
+}
+function addActions(el, q, res) {
+  const row = document.createElement('div');
+  row.className = 'acts';
+  const copyB = document.createElement('button');
+  copyB.type = 'button'; copyB.textContent = 'نسخ';
+  copyB.addEventListener('click', async () => { const ok = await copyText(answerText(q, res)); toast(ok ? 'نُسخ الجواب' : 'تعذر النسخ'); });
+  const saveB = document.createElement('button');
+  saveB.type = 'button'; saveB.textContent = 'حفظ';
+  saveB.addEventListener('click', () => { saveFav(q, res); saveB.textContent = 'محفوظ'; saveB.classList.add('done'); toast('حُفظ في المحفوظات'); });
+  const shareB = document.createElement('button');
+  shareB.type = 'button'; shareB.textContent = 'مشاركة';
+  shareB.addEventListener('click', () => { shareAnswer(q, res); });
+  row.appendChild(copyB); row.appendChild(saveB); row.appendChild(shareB);
+  el.appendChild(row);
+}
+
+/* ---------------- اللوحات ---------------- */
+function panel(id, on) { const el = document.getElementById(id); if (el) el.classList.toggle('on', !!on); }
+function renderFavs() {
+  const body = document.getElementById('favsbody');
+  if (!body) return;
+  const list = readList('favs');
+  body.innerHTML = '';
+  if (!list.length) { body.innerHTML = '<div class="pempty">لا توجد أجوبة محفوظة بعد. اضغط "حفظ" تحت أي جواب.</div>'; return; }
+  list.forEach(item => {
+    const d = document.createElement('div');
+    d.className = 'pitem';
+    const q = document.createElement('div');
+    q.className = 'pq'; q.textContent = item.q || '';
+    const a = document.createElement('div');
+    a.className = 'pa'; a.textContent = (item.a || '').slice(0, 260) + ((item.a || '').length > 260 ? '…' : '');
+    const row = document.createElement('div');
+    row.className = 'prow';
+    const openB = document.createElement('button');
+    openB.type = 'button'; openB.textContent = 'افتح';
+    openB.addEventListener('click', () => {
+      panel('favs', false);
+      add('user', esc(item.q || ''));
+      const el = add('bot', '<div class="ans"></div><div class="srcwrap"></div>');
+      el.querySelector('.ans').innerHTML = fmt(item.a || '');
+      const sw = el.querySelector('.srcwrap');
+      if (item.src && item.src.length) addSources(sw, item.src.map(x => ({ url: x.url, title: x.title })));
+      addActions(el, item.q || '', { answer: item.a || '', sources: (item.src || []).map(x => ({ url: x.url, title: x.title })) });
+      chat.scrollTop = chat.scrollHeight;
+    });
+    const copyB = document.createElement('button');
+    copyB.type = 'button'; copyB.textContent = 'نسخ';
+    copyB.addEventListener('click', async () => { const ok = await copyText(answerText(item.q || '', { answer: item.a || '', sources: (item.src || []).map(x => ({ url: x.url, title: x.title })) })); toast(ok ? 'نُسخ الجواب' : 'تعذر النسخ'); });
+    const delB = document.createElement('button');
+    delB.type = 'button'; delB.textContent = 'حذف';
+    delB.addEventListener('click', () => {
+      writeList('favs', readList('favs').filter(x => x && x.id !== item.id));
+      renderFavs();
+      toast('حُذف');
+    });
+    row.appendChild(openB); row.appendChild(copyB); row.appendChild(delB);
+    d.appendChild(q); d.appendChild(a); d.appendChild(row);
+    body.appendChild(d);
+  });
+}
+function renderHist() {
+  const body = document.getElementById('histbody');
+  if (!body) return;
+  const list = readList('qhist');
+  body.innerHTML = '';
+  if (!list.length) { body.innerHTML = '<div class="pempty">لا أسئلة بعد.</div>'; return; }
+  list.forEach(item => {
+    const d = document.createElement('div');
+    d.className = 'pitem';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pq';
+    b.style.cssText = 'background:none;border:0;padding:0;text-align:right;font:inherit;color:var(--ink);cursor:pointer;width:100%';
+    b.textContent = item.q || '';
+    b.addEventListener('click', () => { panel('hist', false); if (!btn.disabled) ask(item.q || ''); });
+    d.appendChild(b);
+    body.appendChild(d);
+  });
 }
 
 form.addEventListener('submit', e => {
@@ -820,18 +1079,24 @@ if (gateclose) gateclose.addEventListener('click', () => gate(false));
 const plusbtn = document.getElementById('plusbtn');
 if (plusbtn) plusbtn.addEventListener('click', () => { $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); gate(true); });
 const menubtn = document.getElementById('menubtn');
-if (menubtn) menubtn.addEventListener('click', () => { $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); gate(true); });
+if (menubtn) menubtn.addEventListener('click', () => panel('menu', true));
+document.querySelectorAll('#starters button').forEach(b => b.addEventListener('click', () => { if (!btn.disabled) ask(b.textContent.trim()); }));
+const menuclos = document.getElementById('menuclos');
+if (menuclos) menuclos.addEventListener('click', () => panel('menu', false));
+const mrowsettings = document.getElementById('mrowsettings');
+if (mrowsettings) mrowsettings.addEventListener('click', () => { panel('menu', false); $('keyin').value = geminiKey(); $('tvkeyin').value = tavilyKey(); gate(true); });
+const mrowfavs = document.getElementById('mrowfavs');
+if (mrowfavs) mrowfavs.addEventListener('click', () => { panel('menu', false); renderFavs(); panel('favs', true); });
+const mrowhist = document.getElementById('mrowhist');
+if (mrowhist) mrowhist.addEventListener('click', () => { panel('menu', false); renderHist(); panel('hist', true); });
+const favsclos = document.getElementById('favsclos');
+if (favsclos) favsclos.addEventListener('click', () => panel('favs', false));
+const histclos = document.getElementById('histclos');
+if (histclos) histclos.addEventListener('click', () => panel('hist', false));
 const searchbtn = document.getElementById('searchbtn');
 if (searchbtn) searchbtn.addEventListener('click', () => { searchOn = !searchOn; searchbtn.classList.toggle('on', searchOn); });
 const thinkbtn = document.getElementById('thinkbtn');
 if (thinkbtn) thinkbtn.addEventListener('click', () => { thinkOn = !thinkOn; thinkbtn.classList.toggle('on', thinkOn); });
-</script>
-<script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
-  });
-}
 </script>
 </body>
 </html>
