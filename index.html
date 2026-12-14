@@ -210,7 +210,7 @@ function updateMode() {
 /* ------------------------------------------------------------------ */
 /* نداء Gemini                                                          */
 /* ------------------------------------------------------------------ */
-async function gemini(model, payload) {
+async function gemini(model, payload, timeoutMs) {
   const key = (geminiKey() || '').replace(/[^\x21-\x7E]/g, '');
   if (!key) { gate(true); throw new Error('أضف مفتاح Gemini أولا.'); }
   if (key.length < 20 || /\s/.test(key)) {
@@ -219,11 +219,23 @@ async function gemini(model, payload) {
     bad.code = 'bad_gemini_key';
     throw bad;
   }
-  const r = await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify(Object.assign({ model: model, store: false }, payload))
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 90000);
+  let r;
+  try {
+    r = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(Object.assign({ model: model, store: false }, payload)),
+      signal: ctrl.signal
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    const t = new Error('انتهت مهلة الاتصال. حاول مرة أخرى.');
+    t.status = 504;
+    throw t;
+  }
+  clearTimeout(timer);
   let data = {};
   try { data = await r.json(); } catch (e) {}
   if (!r.ok) {
@@ -291,11 +303,23 @@ async function searchTavily(question) {
     bad.code = 'bad_search_key';
     throw bad;
   }
-  const r = await fetch(TAVILY_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-    body: JSON.stringify({ query: question, search_depth: 'basic', max_results: MAX_SEARCHES, include_domains: ALLOWED_DOMAINS, include_domains_mode: 'restrict', include_raw_content: false, include_answer: false })
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25000);
+  let r;
+  try {
+    r = await fetch(TAVILY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({ query: question, search_depth: 'basic', max_results: MAX_SEARCHES, include_domains: ALLOWED_DOMAINS, include_domains_mode: 'restrict', include_raw_content: false, include_answer: false }),
+      signal: ctrl.signal
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    const t = new Error('تعذر الوصول إلى خدمة البحث.');
+    t.status = 504;
+    throw t;
+  }
+  clearTimeout(timer);
   let data = {};
   try { data = await r.json(); } catch (e) {}
   if (!r.ok) {
@@ -451,6 +475,7 @@ async function ask(text) {
     else if (s === 400 || s === 401 || s === 403) msg = 'المفتاح غير صحيح أو غير مسموح. اضغط "المفتاح" وأدخل المفتاح الصحيح.';
     else if (s === 429) msg = 'انتهت حصة اليوم المجانية. حاول غدا أو راجع حسابك في Google AI Studio.';
     else if (s === 500 || s === 502 || s === 503) msg = 'خدمة Gemini مشغولة الآن. حاول بعد قليل.';
+    else if (s === 504) msg = 'انتهت مهلة الاتصال. حاول مرة أخرى.';
     wait.innerHTML = '⚠️ ' + esc(msg);
     history.pop();
   } finally {
