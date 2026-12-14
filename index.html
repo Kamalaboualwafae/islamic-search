@@ -402,7 +402,7 @@ async function searchTavily(question) {
     r = await fetch(TAVILY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify({ query: question, search_depth: 'basic', max_results: MAX_SEARCHES, include_domains: ALLOWED_DOMAINS, include_domains_mode: 'restrict', include_raw_content: false, include_answer: false }),
+      body: JSON.stringify({ query: question, search_depth: 'basic', max_results: MAX_SEARCHES, include_domains: ALLOWED_DOMAINS, include_domains_mode: 'restrict', include_raw_content: true, include_answer: false }),
       signal: ctrl.signal
     });
   } catch (e) {
@@ -421,9 +421,12 @@ async function searchTavily(question) {
   }
   const items = (data.results || []).map(x => ({ url: x.url, title: x.title || siteName(hostOf(x.url)) }));
   const kept = normList(items.map(i => i.url));
+  const raws = (data.results || []);
   return kept.map(s => {
     const hit = items.find(i => i.url === s.url);
-    return { url: s.url, title: (hit && hit.title) || s.title };
+    const full = raws.find(r => r.url === s.url);
+    const txt = full && typeof full.raw_content === 'string' ? full.raw_content.replace(/\s+/g, ' ').trim() : '';
+    return { url: s.url, title: (hit && hit.title) || s.title, text: txt.slice(0, 3500) };
   }).slice(0, MAX_SEARCHES);
 }
 
@@ -584,12 +587,17 @@ async function answerStep(question, sources, hist) {
   }
 
   if (!parsed && deepseekKey()) {
-    const ex = await extractSources(sources);
-    if (ex && ex.text) {
+    let block = sources.filter(s => s.text).map((s, i) => (i + 1) + '. ' + s.url + '  (' + (s.title || '') + ')\n   نص جاهز من هذه الصفحة: ' + s.text.slice(0, 3500)).join('\n');
+    let fetched = block ? sources.filter(s => s.text).map(s => s.url) : [];
+    if (!block) {
+      const ex = await extractSources(sources);
+      if (ex && ex.text) { block = ex.text; fetched = ex.fetched || []; }
+    }
+    if (block) {
       try {
-        const dsText = await deepseekAnswer(question, ex.text);
+        const dsText = await deepseekAnswer(question, block);
         if (dsText) {
-          parsed = { text: dsText, annotations: [], fetched: ex.fetched };
+          parsed = { text: dsText, annotations: [], fetched: fetched };
           provider = 'deepseek';
         }
       } catch (e2) { lastErr = e2; }
