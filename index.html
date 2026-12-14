@@ -44,8 +44,8 @@
   #view-home.on { display: flex; flex-direction: column; padding: 0; }
   #chat { flex: 1 1 auto; overflow-y: auto; padding: 10px 16px 18px; scrollbar-width: none; }
   #chat::-webkit-scrollbar { width: 0; height: 0; }
-  #chat.isempty { display: flex; flex-direction: column; }
-  #chat.isempty .emptystate { margin-top: auto; margin-bottom: auto; }
+  #view-home.isempty #emptystate { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+  #view-home.isempty #chat { flex: 0 0 auto; }
   .dock, .tabbar { transform: translateY(calc(-1 * var(--kb, 0px))); }
   .emptystate { padding: 10px 16px 6px; }
   .emptystate.hide { display: none; }
@@ -1329,6 +1329,8 @@ function renderThread() {
   chatEl.innerHTML = '';
   if (empty) empty.classList.toggle('hide', list.length > 0);
   chatEl.classList.toggle('isempty', list.length === 0);
+  const vh = document.getElementById('view-home');
+  if (vh) vh.classList.toggle('isempty', list.length === 0);
   list.forEach(item => {
     add('user', esc(item.q || ''));
     const ans = add('bot', '<div class="ans"></div><div class="srcwrap"></div>');
