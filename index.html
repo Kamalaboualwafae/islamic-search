@@ -323,11 +323,14 @@ async function searchQuran(question) {
 }
 
 async function discover(question) {
-  const viaTavily = await searchTavily(question);
-  if (viaTavily && viaTavily.length) return viaTavily;
+  let searchFailed = false;
+  try {
+    const viaTavily = await searchTavily(question);
+    if (viaTavily && viaTavily.length) return { sources: viaTavily, searchFailed: false };
+  } catch (e) { searchFailed = true; }
   const viaQuran = await searchQuran(question);
-  if (viaQuran && viaQuran.length) return viaQuran;
-  return [];
+  if (viaQuran && viaQuran.length) return { sources: viaQuran, searchFailed: searchFailed };
+  return { sources: [], searchFailed: searchFailed };
 }
 
 /* ------------------------------------------------------------------ */
@@ -393,8 +396,10 @@ async function ask(text) {
   const wait = add('bot', 'جارٍ البحث في المصادر الإسلامية…');
   btn.disabled = true;
   try {
-    const sources = await discover(text);
+    const found = await discover(text);
+    const sources = found.sources;
     const res = await answerStep(text, sources, history.slice(0, -1).slice(-MAX_HISTORY));
+    if (res.status === 'لا_يوجد' && found.searchFailed) res.answer = res.answer + ' (تعذر الوصول إلى خدمة البحث الآن.)';
     wait.innerHTML = fmt(res.answer);
     addSources(wait, res.sources);
     history.push({ role: 'assistant', content: res.answer });
