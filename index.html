@@ -29,6 +29,9 @@
     padding: 10px 8px 6px; background: var(--bar);
   }
   header h1 { margin: 0; font-size: 16px; font-weight: 600; text-align: center; letter-spacing: .1px; }
+  #menubtn { order: 1; }
+  header h1 { order: 2; }
+  #keybtn { order: 3; }
   .iconbtn {
     background: none; border: 0; color: var(--ink); padding: 8px; line-height: 0;
     cursor: pointer; border-radius: 10px;
@@ -77,6 +80,9 @@
   #send { color: #0b0b0c; background: #ececec; border-radius: 50%; width: 30px; height: 30px; display: grid; place-items: center; }
   #send svg { width: 17px; height: 17px; stroke: #0b0b0c; stroke-width: 2; fill: none; }
   #send:disabled { opacity: .4; }
+  #send { order: 1; }
+  #q { order: 2; }
+  #plusbtn { order: 3; }
   .tools { display: flex; justify-content: flex-start; gap: 8px; padding: 8px 6px 0; }
   .tools button {
     display: inline-flex; align-items: center; gap: 6px;
@@ -115,10 +121,7 @@
 <div id="chat">
   <div class="msg bot">السلام عليكم ورحمة الله وبركاته.
 اسألني عن القرآن والتفسير والحديث والفقه والسيرة والتاريخ الإسلامي، وسأبحث لك في المصادر الإسلامية.</div>
-  <div class="chips" id="chips">
-    <button type="button">ما تفسير ابن كثير لآية الكرسي؟</button>
-    <button type="button">ما حكم الجمع بين الظهر والعصر في السفر؟</button>
-  </div>
+
 </div>
 <div class="composer">
   <form id="form">
