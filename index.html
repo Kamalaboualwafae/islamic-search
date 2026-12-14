@@ -51,12 +51,17 @@
     font-size: 16px; line-height: 1.7;
   }
   .bot { align-self: stretch; color: var(--ink); font-size: 18px; line-height: 2.05; padding: 0 2px; }
-  .sources { margin-top: 14px; font-size: 13px; line-height: 1.9; color: var(--muted); white-space: normal; }
-  .sources .lbl { display: block; color: #7f8085; font-size: 12px; margin-bottom: 4px; }
-  .src { display: flex; flex-direction: column; align-items: flex-start; margin-top: 10px; }
-  .src .site { display: inline-block; background: #1c1d20; color: #d2d4d9; border-radius: 6px; padding: 1px 8px; font-size: 11.5px; margin-bottom: 3px; }
-  .src a { display: block; color: #9a9ca2; font-size: 12.5px; line-height: 1.6; text-decoration: none; border-bottom: 1px solid #26282c; }
-  .prov { color: #6d6e73; font-size: 11.5px; }
+  .sources { margin-top: 18px; font-size: 13px; line-height: 1.9; color: var(--muted); white-space: normal; }
+  .sources .lbl { display: block; color: #7f8085; font-size: 12px; margin-bottom: 2px; }
+  .srcgroup { margin-top: 14px; }
+  .srcgroup .site { display: inline-block; background: #1c1d20; color: #d2d4d9; border-radius: 6px; padding: 1px 8px; font-size: 11.5px; margin-bottom: 5px; }
+  .srcgroup a { display: block; color: #9a9ca2; font-size: 12.5px; line-height: 1.65; text-decoration: none; margin-top: 3px; }
+  .msg.bot p { margin: 0 0 12px; }
+  .msg.bot p:last-child { margin-bottom: 0; }
+  .msg.bot ul.list { margin: 0 0 12px; padding: 0; list-style: none; }
+  .msg.bot ul.list li { position: relative; padding-inline-start: 20px; margin-bottom: 8px; }
+  .msg.bot ul.list li:last-child { margin-bottom: 0; }
+  .msg.bot ul.list li::before { content: '\2022'; position: absolute; inset-inline-start: 2px; top: 0; color: #8e9096; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .chips button {
     background: #17181a; color: #c9cbd0; border: 1px solid #24262a; border-radius: 18px;
@@ -228,7 +233,28 @@ let searchOn = true;
 let thinkOn = false;
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-function fmt(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
+function inlineMd(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*+/g, '');
+}
+function fmt(s) {
+  const lines = String(s).split(/\n/);
+  let out = '', inList = false;
+  const closeList = () => { if (inList) { out += '</ul>'; inList = false; } };
+  for (const raw of lines) {
+    let line = raw.replace(/^[\s\u200f]+/, '').replace(/[\s\u200f]+$/, '');
+    if (!line) { closeList(); continue; }
+    const m = line.match(/^[*\u2022\u00b7\u2013\u2014-]\s*(.+)$/);
+    if (m && m[1].trim()) {
+      if (!inList) { out += '<ul class="list">'; inList = true; }
+      out += '<li>' + inlineMd(m[1].trim()) + '</li>';
+    } else {
+      closeList();
+      out += '<p>' + inlineMd(line) + '</p>';
+    }
+  }
+  closeList();
+  return out;
+}
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { return ''; } }
 function allowedHost(h) { return !!h && ALLOWED_DOMAINS.some(d => h === d || h.endsWith('.' + d)); }
 function siteName(h) { for (const d of ALLOWED_DOMAINS) { if (h === d || h.endsWith('.' + d)) return SITE_NAMES[d] || d; } return h; }
@@ -242,25 +268,43 @@ function add(role, html) {
   return d;
 }
 
+function cleanTitle(t, name) {
+  let out = String(t || '').replace(/\s+/g, ' ').trim();
+  const i = out.indexOf(name);
+  if (i > 0) out = out.slice(0, i).trim().replace(/[-–|,\u060c]\s*$/, '').trim();
+  return out.slice(0, 140);
+}
 function addSources(el, sources) {
   if (!sources || !sources.length) return;
   const box = document.createElement('div');
   box.className = 'sources';
-  const lbl = document.createElement('span'); lbl.className = 'lbl'; lbl.textContent = 'المصادر'; box.appendChild(lbl);
-  if (sources.provider) { const pv = document.createElement('span'); pv.className = 'prov'; pv.textContent = ' (أجاب: ' + sources.provider + ')'; box.appendChild(pv); }
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  lbl.textContent = 'المصادر';
+  box.appendChild(lbl);
+  const groups = new Map();
   sources.forEach(s => {
     if (!/^https?:\/\//i.test(s.url)) return;
-    const h = hostOf(s.url);
-    const line = document.createElement('div');
-    line.className = 'src';
+    const name = siteName(hostOf(s.url));
+    if (!groups.has(name)) groups.set(name, []);
+    const list = groups.get(name);
+    if (list.some(x => x.url === s.url)) return;
+    list.push(s);
+  });
+  groups.forEach((items, name) => {
+    const g = document.createElement('div');
+    g.className = 'srcgroup';
     const tag = document.createElement('span');
     tag.className = 'site';
-    tag.textContent = siteName(h);
-    const a = document.createElement('a');
-    a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    a.textContent = s.title || s.url;
-    line.appendChild(tag); line.appendChild(a);
-    box.appendChild(line);
+    tag.textContent = name;
+    g.appendChild(tag);
+    items.forEach(s => {
+      const a = document.createElement('a');
+      a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = cleanTitle(s.title, name) || s.url;
+      g.appendChild(a);
+    });
+    box.appendChild(g);
   });
   el.appendChild(box);
 }
@@ -662,7 +706,6 @@ async function ask(text) {
     }
     if (res.status === 'لا_يوجد' && found.searchFailed) res.answer = res.answer + (found.keyInvalid ? ' (مفتاح البحث غير صالح.)' : ' (تعذر الوصول إلى خدمة البحث الآن.)');
     wait.innerHTML = fmt(res.answer);
-    res.sources.provider = res.provider === 'deepseek' ? 'DeepSeek' : 'Gemini';
     addSources(wait, res.sources);
     history.push({ role: 'assistant', content: res.answer });
     if (history.length > MAX_HISTORY * 2) history = history.slice(-MAX_HISTORY * 2);
