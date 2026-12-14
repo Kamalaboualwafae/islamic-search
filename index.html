@@ -496,8 +496,28 @@ function addSources(el, sources) {
 /* ------------------------------------------------------------------ */
 /* المفاتيح                                                             */
 /* ------------------------------------------------------------------ */
-function getKey(n) { try { return localStorage.getItem(n) || ''; } catch (e) { return ''; } }
-function setKey(n, v) { try { localStorage.setItem(n, v); } catch (e) {} }
+/* طبقة تخزين واحدة: جسر أندرويد إن وُجد، وإلا localStorage */
+function storeGet(name) {
+  try {
+    if (window.AndroidStore && typeof window.AndroidStore.getItem === 'function') {
+      const v = window.AndroidStore.getItem(name);
+      if (v !== null && v !== undefined && v !== '') return String(v);
+    }
+  } catch (e) {}
+  try { return localStorage.getItem(name); } catch (e) { return null; }
+}
+function storeSet(name, value) {
+  const v = String(value);
+  try {
+    if (window.AndroidStore && typeof window.AndroidStore.setItem === 'function') {
+      window.AndroidStore.setItem(name, v);
+      return;
+    }
+  } catch (e) {}
+  try { localStorage.setItem(name, v); } catch (e) {}
+}
+function getKey(n) { return storeGet(n) || ''; }
+function setKey(n, v) { storeSet(n, v); }
 function geminiKey() { return getKey('gemini_key'); }
 function tavilyKey() { return getKey('tavily_key'); }
 function showView(name) {
@@ -997,9 +1017,9 @@ async function ask(text) {
 /* المحفوظات والأسئلة والمشاركة                                         */
 /* ------------------------------------------------------------------ */
 function readList(name) {
-  try { const v = JSON.parse(localStorage.getItem(name) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  try { const v = JSON.parse(storeGet(name) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
 }
-function writeList(name, arr) { try { localStorage.setItem(name, JSON.stringify(arr)); } catch (e) {} }
+function writeList(name, arr) { storeSet(name, JSON.stringify(arr)); }
 function addQuestionToHistory(q) {
   const l = readList('qhist').filter(x => x && x.q !== q);
   l.unshift({ q: q, ts: Date.now() });
