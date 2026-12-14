@@ -211,8 +211,14 @@ function updateMode() {
 /* نداء Gemini                                                          */
 /* ------------------------------------------------------------------ */
 async function gemini(model, payload) {
-  const key = geminiKey();
+  const key = (geminiKey() || '').replace(/[^\x21-\x7E]/g, '');
   if (!key) { gate(true); throw new Error('أضف مفتاح Gemini أولا.'); }
+  if (key.length < 20 || !/^AIza/i.test(key)) {
+    const bad = new Error('مفتاح Gemini غير صالح. اضغط "المفتاح" وأدخل المفتاح الذي يبدأ بـ AIza');
+    bad.status = 400;
+    bad.code = 'bad_gemini_key';
+    throw bad;
+  }
   const r = await fetch(API, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -277,8 +283,14 @@ function normList(urls) {
 }
 
 async function searchTavily(question) {
-  const key = tavilyKey();
+  const key = (tavilyKey() || '').replace(/[^\x21-\x7E]/g, '');
   if (!key) return null;
+  if (key.length < 20 || !/^tvly/i.test(key)) {
+    const bad = new Error('مفتاح البحث (Tavily) غير صالح. اضغط "المفتاح" وأدخل المفتاح الذي يبدأ بـ tvly-');
+    bad.status = 400;
+    bad.code = 'bad_search_key';
+    throw bad;
+  }
   const r = await fetch(TAVILY_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
@@ -407,7 +419,8 @@ async function ask(text) {
   } catch (e) {
     const s = e.status;
     let msg = e.message || 'حدث خطأ';
-    if (s === 400 || s === 401 || s === 403) msg = 'المفتاح غير صحيح أو غير مسموح. اضغط "المفتاح" وأدخل المفتاح الصحيح.';
+    if (e.code === 'bad_search_key' || e.code === 'bad_gemini_key') msg = e.message;
+    else if (s === 400 || s === 401 || s === 403) msg = 'المفتاح غير صحيح أو غير مسموح. اضغط "المفتاح" وأدخل المفتاح الصحيح.';
     else if (s === 429) msg = 'انتهت حصة اليوم المجانية. حاول غدا أو راجع حسابك في Google AI Studio.';
     else if (s === 500 || s === 502 || s === 503) msg = 'خدمة Gemini مشغولة الآن. حاول بعد قليل.';
     wait.innerHTML = '⚠️ ' + esc(msg);
