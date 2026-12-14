@@ -213,8 +213,8 @@ function updateMode() {
 async function gemini(model, payload) {
   const key = (geminiKey() || '').replace(/[^\x21-\x7E]/g, '');
   if (!key) { gate(true); throw new Error('أضف مفتاح Gemini أولا.'); }
-  if (key.length < 20 || !/^AIza/i.test(key)) {
-    const bad = new Error('مفتاح Gemini غير صالح. اضغط "المفتاح" وأدخل المفتاح الذي يبدأ بـ AIza');
+  if (key.length < 20 || /\s/.test(key)) {
+    const bad = new Error('مفتاح Gemini غير صالح. اضغط "المفتاح" وأدخل المفتاح كما هو من AI Studio');
     bad.status = 400;
     bad.code = 'bad_gemini_key';
     throw bad;
@@ -285,8 +285,8 @@ function normList(urls) {
 async function searchTavily(question) {
   const key = (tavilyKey() || '').replace(/[^\x21-\x7E]/g, '');
   if (!key) return null;
-  if (key.length < 20 || !/^tvly/i.test(key)) {
-    const bad = new Error('مفتاح البحث (Tavily) غير صالح. اضغط "المفتاح" وأدخل المفتاح الذي يبدأ بـ tvly-');
+  if (key.length < 20 || /\s/.test(key)) {
+    const bad = new Error('مفتاح البحث (Tavily) غير صالح. اضغط "المفتاح" وأدخل المفتاح كما هو من لوحة Tavily');
     bad.status = 400;
     bad.code = 'bad_search_key';
     throw bad;
