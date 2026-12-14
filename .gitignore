@@ -1,0 +1,24 @@
+# secrets and machine-local files
+*.keystore
+*.jks
+*.p12
+keystore.pass
+local.properties
+.env
+*.env
+
+# build outputs
+build/
+*.apk
+*.aab
+*.idsig
+.gradle/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# editor and OS noise
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

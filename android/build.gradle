@@ -1,0 +1,40 @@
+// The released APK is built by build.sh in this folder (aapt2, javac, d8, zipalign,
+// apksigner). These Gradle files are the standard entry point for Android Studio and
+// describe exactly the same project: same manifest, same sources, same resources.
+plugins {
+    id 'com.android.application' version '8.1.4'
+}
+
+android {
+    namespace 'com.kamal.islamicsearch'
+    compileSdk 33
+
+    defaultConfig {
+        applicationId "com.kamal.islamicsearch"
+        minSdk 21
+        targetSdk 33
+        versionCode 5
+        versionName "1.4"
+    }
+
+    // the project keeps its flat layout, the same one build.sh compiles
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['java']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
